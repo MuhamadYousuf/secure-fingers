@@ -168,7 +168,8 @@ tr:last-child td{border:0}
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 // operator key: from ?key= once, then kept in this browser only
-(function(){ const u = new URL(location.href), k = u.searchParams.get('key'); if (k) { localStorage.setItem('tl_admin', k); u.searchParams.delete('key'); history.replaceState(null, '', u); } })();
+// operator key arrives in the #fragment (never sent to the server or its logs), then stays in this browser only
+(function(){ const m = location.hash.match(/key=([^&]+)/); if (m) { localStorage.setItem('tl_admin', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); } })();
 const KEY = () => localStorage.getItem('tl_admin') || '';
 async function api(path, body){
   const r = await fetch(path, {method: body ? 'POST' : 'GET', headers:{'Content-Type':'application/json', 'X-Admin-Token': KEY()}, body: body ? JSON.stringify(body) : undefined});
@@ -241,8 +242,9 @@ function agentStep(text, cls){
   const c = /indigo/.test(cls) ? 'tool' : /red/.test(cls) ? 'out' : /amber/.test(cls) ? 'warn' : /slate-400/.test(cls) ? 'dim' : /slate-900/.test(cls) ? 'sum' : '';
   const d = document.createElement('div'); d.className = 'step ' + c; d.innerHTML = text; box.appendChild(d); box.scrollTop = 1e9;
 }
-function listen(){
-  const es = new EventSource('/api/stream?channel=console&key=' + encodeURIComponent(KEY()));
+async function listen(){
+  let t; try { t = (await api('/api/stream-ticket', {channel:'console'})).ticket; } catch(e){ return setTimeout(listen, 3000); }
+  const es = new EventSource('/api/stream?channel=console&ticket=' + encodeURIComponent(t));
   es.onmessage = m => { const d = JSON.parse(m.data);
     if (d.type === 'event') addEvent(d.event);
     if (d.type === 'alert') route(d.alert);

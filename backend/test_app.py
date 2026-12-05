@@ -249,16 +249,28 @@ def test_operator_endpoints_need_admin_key(c, method, path, body):
 
 def test_admin_key_works(c):
     assert c.get("/api/console/snapshot", headers=ADMIN).status_code == 200
-    assert c.get("/api/console/snapshot?key=test-admin").status_code == 200
+    assert c.get("/api/console/snapshot?key=test-admin").status_code == 401   # never accepted in URLs (logged)
     register(c)
     assert c.get("/api/meta", headers=ADMIN).json()["last_registered"] == "42101-1111111-1"
 
 
-def test_streams_need_credentials(c):
+def test_streams_need_single_use_ticket(c):
     tok = register(c)
     assert c.get("/api/stream?channel=console").status_code == 401
-    assert c.get("/api/stream?channel=42101-1111111-1").status_code == 403
-    assert c.get("/api/stream?channel=42101-1111111-1&token=bad").status_code == 403
+    assert c.get("/api/stream?channel=console&key=test-admin").status_code == 401
+    assert c.get("/api/stream?channel=42101-1111111-1&token=" + tok).status_code == 403   # old URL-token style refused
+    assert c.post("/api/stream-ticket", json={"channel": "console"}).status_code == 401
+    assert c.post("/api/stream-ticket", json={"channel": "42101-1111111-1"}).status_code == 403
+    t = c.post("/api/stream-ticket", headers=owner(tok), json={"channel": "42101-1111111-1"}).json()["ticket"]
+    assert c.get("/api/stream?channel=console&ticket=" + t).status_code == 401           # ticket bound to its channel
+    assert c.get("/api/stream?channel=42101-1111111-1&ticket=" + t).status_code == 403   # and single-use
+    assert c.post("/api/stream-ticket", headers=ADMIN, json={"channel": "console"}).status_code == 200
+
+
+def test_fail_closed_on_cloud_run_without_key(c, monkeypatch):
+    monkeypatch.setattr(main, "ADMIN_TOKEN", "")
+    monkeypatch.setenv("K_SERVICE", "thumb-ledger")
+    assert c.post("/api/reset", headers=ADMIN).status_code == 503
 
 
 def test_investigate_unknown_event_404(c):

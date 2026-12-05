@@ -124,11 +124,13 @@ async def body_of(request: Request) -> dict:
     return b
 
 
-def require_admin(request: Request, key: str = ""):
-    """Operator screens (console, BVS terminal) need ADMIN_TOKEN when it is configured."""
+def require_admin(request: Request):
+    """Operator screens (console, terminal) need ADMIN_TOKEN, sent only as a header (never in URLs, which get logged)."""
     if not ADMIN_TOKEN:
+        if os.environ.get("K_SERVICE"):  # running on Cloud Run: fail closed if the operator key was not configured
+            raise HTTPException(503, "Operator key not configured on the server")
         return
-    got = request.headers.get("x-admin-token") or key or request.query_params.get("key", "")
+    got = request.headers.get("x-admin-token", "")
     if not got or not secrets.compare_digest(got, ADMIN_TOKEN):
         raise HTTPException(401, "Operator key required")
 
@@ -207,12 +209,30 @@ def meta(request: Request):
             "maps_key": os.environ.get("MAPS_API_KEY", "")}
 
 
-@app.get("/api/stream")
-async def stream(request: Request, channel: str = "console", token: str = "", key: str = ""):
+@app.post("/api/stream-ticket")
+async def stream_ticket(request: Request):
+    """EventSource can't send headers, so trade the header credential for a single-use 30 s ticket for one channel."""
+    body = await body_of(request)
+    channel = body.get("channel")
     if channel == "console":
-        require_admin(request, key)
+        require_admin(request)
     else:
-        require_owner(channel, token)
+        channel = valid_cnic(channel)
+        require_owner(channel, request.headers.get("x-tl-token"))
+    tickets = S.setdefault("tickets", {})
+    t_now = now()
+    for k in [k for k, v in tickets.items() if v[1] < t_now]:
+        del tickets[k]
+    ticket = secrets.token_urlsafe(16)
+    tickets[ticket] = (channel, t_now + timedelta(seconds=30))
+    return {"ticket": ticket}
+
+
+@app.get("/api/stream")
+async def stream(request: Request, channel: str = "console", ticket: str = ""):
+    entry = S.setdefault("tickets", {}).pop(ticket, None) if ticket else None
+    if not entry or entry[0] != channel or entry[1] < now():
+        raise HTTPException(401 if channel == "console" else 403, "Valid stream ticket required")
     if len(SUBS) >= MAX_SUBS:
         raise HTTPException(503, "Too many live connections")
     q = asyncio.Queue()

@@ -1,11 +1,11 @@
 # Thumb Ledger: Demo Runbook
 
 Live URL: https://thumb-ledger-842397222016.asia-south1.run.app
-- Console (projector): `/console/?key=OPERATOR_KEY`
-- Terminal (attacker laptop): `/terminal/?key=OPERATOR_KEY`
+- Console (projector): `/console/#key=OPERATOR_KEY`
+- Terminal (attacker laptop): `/terminal/#key=OPERATOR_KEY`
 - Citizen app (phones, public): `/app/`
 
-The operator key (`ADMIN_TOKEN` on Cloud Run) locks the console, terminal, reset and the live feed, so nobody in the hall can wipe the demo or spam alerts. Open each operator URL once; the key is remembered in that browser and removed from the address bar.
+The operator key (`ADMIN_TOKEN` on Cloud Run) locks the console, terminal, reset and the live feed, so nobody in the hall can wipe the demo or spam alerts. Open each operator URL once; the key sits after `#`, so it is never sent to the server or written to logs, and it is remembered in that browser and removed from the address bar. Live feeds use single-use 30-second stream tickets instead of credentials in URLs.
 
 ## 10 minutes before
 1. Open `/console/` on the projector laptop, `/terminal/` on the attacker laptop.

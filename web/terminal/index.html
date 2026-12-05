@@ -111,7 +111,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 <script>
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-(function(){ const u = new URL(location.href), k = u.searchParams.get('key'); if (k) { localStorage.setItem('tl_admin', k); u.searchParams.delete('key'); history.replaceState(null, '', u); } })();
+// operator key arrives in the #fragment (never sent to the server or its logs), then stays in this browser only
+(function(){ const m = location.hash.match(/key=([^&]+)/); if (m) { localStorage.setItem('tl_admin', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); } })();
 const KEY = () => localStorage.getItem('tl_admin') || '';
 async function api(path, body){
   const r = await fetch(path, {method: body ? 'POST' : 'GET', headers:{'Content-Type':'application/json', 'X-Admin-Token': KEY()}, body: body ? JSON.stringify(body) : undefined});
@@ -163,8 +164,9 @@ $('go').onclick = () => run('/api/verify-event');
 $('pad').onclick = () => run('/api/verify-event');
 $('keyrep').onclick = () => run('/api/key-replace/request');
 
-function listen(){
-  const es = new EventSource('/api/stream?channel=console&key=' + encodeURIComponent(KEY()));
+async function listen(){
+  let t; try { t = (await api('/api/stream-ticket', {channel:'console'})).ticket; } catch(e){ return setTimeout(listen, 3000); }
+  const es = new EventSource('/api/stream?channel=console&ticket=' + encodeURIComponent(t));
   es.onmessage = m => { const d = JSON.parse(m.data);
     if (d.type === 'reset') location.reload();
     if (d.type !== 'decision' || !d.event || d.event.event_id !== current) return;
