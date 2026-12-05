@@ -293,15 +293,17 @@ async function listen(){
     if (d.type === 'reset') location.reload(); };
   es.onerror = () => { es.close(); setTimeout(listen, 2500); };
 }
-async function gemini(){
-  const c = $('gem');
-  try { const h = await api('/api/agent/health');
+async function gemini(fresh){
+  const c = $('gem'); if (fresh) { c.className = 'chip'; c.innerHTML = '<i></i>Checking Gemini…'; }
+  try { const h = await api('/api/agent/health' + (fresh ? '?fresh=1' : ''));
+    if (fresh || !h.ok) banner(h.ok ? 'Gemini live: ' + h.model : 'Gemini offline: ' + (h.detail || 'unknown reason'));
     c.className = 'chip ' + (h.ok ? 'ok' : 'off'); c.innerHTML = '<i></i>' + (h.ok ? 'Gemini live' : 'Gemini offline');
     c.title = (h.model ? h.model + ': ' : '') + (h.detail || ''); }
   catch(e){ c.className = 'chip off'; c.innerHTML = '<i></i>Gemini status unknown'; }
 }
 // ---------------------------------------------------------------- replay the 2021 attack
 let rpLayer = null, rpTimer = null;
+$('gem').style.cursor = 'pointer'; $('gem').onclick = () => gemini(true);
 $('replayBtn').onclick = async () => {
   const r = await api('/api/console/replay');
   clearInterval(rpTimer); if (rpLayer) map.removeLayer(rpLayer); if (routeLayer) map.removeLayer(routeLayer);

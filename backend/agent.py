@@ -222,9 +222,9 @@ async def _investigate(ev):
 _HEALTH = {"at": 0, "result": None}
 
 
-async def gemini_health():
+async def gemini_health(fresh=False):
     import time
-    if _HEALTH["result"] and time.time() - _HEALTH["at"] < 300:
+    if _HEALTH["result"] and time.time() - _HEALTH["at"] < (20 if fresh else 300):
         return _HEALTH["result"]
     if not (os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")):
         res = {"ok": False, "model": None, "detail": "No Gemini API key on the server: offline investigator will be used"}
@@ -254,7 +254,7 @@ def register(app, state, broadcast):
     async def health(request: Request):
         """Operator check: is Gemini reachable with this server's key? One tiny call, cached for 5 minutes."""
         require_admin(request)
-        return await gemini_health()
+        return await gemini_health(fresh=request.query_params.get("fresh") == "1")
 
     @app.post("/api/investigate/{event_id}")
     async def run(event_id: str, request: Request):
