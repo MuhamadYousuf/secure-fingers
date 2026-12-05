@@ -13,6 +13,13 @@ from datetime import datetime, timedelta
 S = None
 BROADCAST = None
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+# Tried in order if a model is overloaded (503) or unavailable.
+FALLBACK_MODELS = [m for m in dict.fromkeys([MODEL, "gemini-flash-latest", "gemini-flash-lite-latest",
+                                              "gemini-2.5-flash", "gemini-pro-latest"]) if m]
+
+
+def fmt(d):
+    return ", ".join("%s: %s" % (k.replace("_", " "), v) for k, v in dict(d).items())
 
 
 def say(text, cls=""):
@@ -127,9 +134,10 @@ async def _run_offline(ev):
         say(why)
         await asyncio.sleep(0.9)
         r = fn(d)
-        say("  -> %s" % r, "text-red-700")
+        say("  -> " + fmt(r), "text-red-700")
         lines.append(r)
-    p, l, b = lines[0], lines[1], lines[2]
+    p, l, b = lines[0], lines[1], dict(lines[2])
+    b["sims_blocked"] = sum(1 for s_ in S["sims"] if s_["device_id"] == d and s_["status"] == "blocked")
     summary = ("Device %s at %s (%s) verified %d CNICs in 4 days, %d of them from other cities, %d%% at night, "
                "with near-identical fingerprint captures (avg similarity %.3f), consistent with silicone casts.\n"
                "Actions: %d SIMs blocked and reported to PTA; %d victims alerted; device suspended.\n"
@@ -140,19 +148,19 @@ async def _run_offline(ev):
     _case(ev, summary, "offline")
 
 
-async def _run_adk(ev):
+async def _run_adk(ev, model):
     from google.adk.agents import Agent
     from google.adk.runners import InMemoryRunner
     from google.genai import types
 
-    agent = Agent(name="thumb_ledger_investigator", model=MODEL, instruction=INSTRUCTION, tools=TOOLS)
+    agent = Agent(name="thumb_ledger_investigator", model=model, instruction=INSTRUCTION, tools=TOOLS)
     runner = InMemoryRunner(agent=agent, app_name="thumb_ledger")
     session = await runner.session_service.create_session(app_name="thumb_ledger", user_id="console")
     prompt = ("Citizen %s tapped NOT ME. Event %s: purpose %s, device %s in %s, %d km from the owner's phone, "
               "fingerprint template similarity %.3f. Investigate." %
               (ev["cnic"], ev["event_id"], ev["purpose"], ev["device_id"], ev["city"],
                ev.get("signals", {}).get("distance_km", 0), ev["template_similarity"]))
-    say("Gemini (%s) via ADK is investigating..." % MODEL, "text-slate-400")
+    say("Gemini (%s) via ADK is investigating..." % model, "text-slate-400")
     final = []
     async for e in runner.run_async(user_id="console", session_id=session.id,
                                     new_message=types.Content(role="user", parts=[types.Part(text=prompt)])):
@@ -162,7 +170,7 @@ async def _run_adk(ev):
             if part.function_call:
                 say("  tool: %s(%s)" % (part.function_call.name, part.function_call.args.get("device_id", "")), "text-indigo-700")
             elif part.function_response:
-                say("  -> %s" % dict(part.function_response.response or {}), "text-red-700")
+                say("  -> " + fmt(part.function_response.response or {}), "text-red-700")
             elif part.text:
                 say(part.text, "text-slate-900 font-sans whitespace-pre-wrap")
                 final.append(part.text)
@@ -173,16 +181,37 @@ async def investigate(ev):
     try:
         if not (os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")):
             raise RuntimeError("no API key")
-        await asyncio.wait_for(_run_adk(ev), timeout=45)
-    except Exception as ex:  # never let the demo die
+    except Exception as ex:
         say("Gemini unavailable (%s). Switching to offline investigator." % str(ex)[:80], "text-amber-700")
-        await _run_offline(ev)
+        return await _run_offline(ev)
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + 55
+    for model in FALLBACK_MODELS:
+        left = deadline - loop.time()
+        if left < 8:
+            break
+        try:
+            await asyncio.wait_for(_run_adk(ev, model), timeout=min(35, left))
+            return
+        except Exception as ex:
+            say("%s busy/unavailable (%s). Trying next model..." % (model, str(ex)[:60]), "text-amber-700")
+    say("All Gemini models busy. Switching to offline investigator.", "text-amber-700")
+    await _run_offline(ev)
 
 
 def register(app, state, broadcast):
     global S, BROADCAST
     S, BROADCAST = state, broadcast
     state["on_block"] = investigate
+
+    @app.get("/api/agent/models")
+    def models():
+        from google import genai
+        try:
+            names = [m.name for m in genai.Client().models.list() if "gemini" in m.name]
+        except Exception as ex:
+            return {"error": str(ex)[:200]}
+        return {"configured": FALLBACK_MODELS, "available": names}
 
     @app.post("/api/investigate/{event_id}")
     async def run(event_id: str):

@@ -30,7 +30,7 @@
   <div class="ml-auto flex items-center gap-3">
     <a href="/terminal/" target="_blank" class="text-xs text-slate-300 underline">Terminal</a>
     <button id="reset" class="text-xs text-slate-400 underline">Reset demo</button>
-    <div class="bg-white p-1 rounded" title="Scan to protect your identity"><div id="qr"></div></div>
+    <button id="qrbtn" class="bg-white p-1 rounded" title="Show big QR for judges"><div id="qr"></div></button>
   </div>
 </header>
 
@@ -51,6 +51,15 @@
     </div>
   </section>
 </main>
+
+<!-- big QR for judges -->
+<div id="qrwrap" class="hidden fixed inset-0 bg-slate-950/95 z-[1100] flex flex-col items-center justify-center text-white" onclick="this.classList.add('hidden')">
+  <div class="text-sm tracking-widest text-emerald-400 mb-2">SCAN WITH YOUR PHONE</div>
+  <div class="text-4xl font-extrabold mb-6">Protect your identity in 20 seconds</div>
+  <div class="bg-white p-5 rounded-2xl"><div id="qrbig"></div></div>
+  <div class="mt-5 font-mono text-slate-300" id="qrurl"></div>
+  <div class="mt-2 text-xs text-slate-500">click anywhere to close</div>
+</div>
 
 <!-- gang graph overlay -->
 <div id="gwrap" class="hidden fixed inset-0 bg-slate-950/90 z-[1000] flex flex-col p-6">
@@ -78,6 +87,9 @@ const LABEL = {ALLOW:'Allowed', ALLOW_FLAGGED:'Flagged', PENDING_OWNER:'Waiting 
 async function init() {
   meta = await api('/api/meta');
   new QRCode($('qr'), {text: location.origin + '/app/', width: 72, height: 72});
+  new QRCode($('qrbig'), {text: location.origin + '/app/', width: 340, height: 340});
+  $('qrurl').textContent = location.host + '/app/';
+  $('qrbtn').onclick = () => $('qrwrap').classList.remove('hidden');
   map = L.map('map', {zoomControl:false}).setView([29.5, 69.5], 5.5);
   L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {attribution:'© OpenStreetMap, © CARTO'}).addTo(map);
   meta.devices.forEach(d => {
