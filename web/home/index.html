@@ -1,0 +1,179 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0C3B2E">
+<title>Thumb Ledger: a stolen fingerprint should never be enough to become you</title>
+<meta name="description" content="Thumb Ledger puts the CNIC owner's phone between a copied fingerprint and a new SIM, bank account or wallet in their name.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Noto+Nastaliq+Urdu:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--ledger:#0C3B2E;--paper:#F3F5F2;--signal:#12A150;--alarm:#D92D20;--ink:#10211B;--muted:#56665F;--line:#D9E1DC}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font-family:'Instrument Sans',system-ui,sans-serif;font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+a:focus-visible{outline:3px solid #7FD3A5;outline-offset:3px;border-radius:6px}
+.mono{font-family:'JetBrains Mono',monospace}
+.w{max-width:1120px;margin:0 auto;padding:0 28px}
+nav{display:flex;align-items:center;gap:12px;padding:22px 0}
+.mark{width:36px;height:36px;border-radius:10px;background:var(--ledger);display:grid;place-items:center}
+nav b{font-size:18px}
+nav .links{margin-left:auto;display:flex;gap:22px;font-size:15px;font-weight:600}
+nav .links a{text-decoration:none;color:var(--muted)}nav .links a:hover{color:var(--ink)}
+/* hero */
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center;padding:56px 0 80px}
+.hero h1{font-size:clamp(40px,5.4vw,68px);line-height:1.02;letter-spacing:-.035em;font-weight:700}
+.hero p.lede{font-size:20px;color:var(--muted);margin:22px 0 30px;max-width:34ch}
+.ur{font-family:'Noto Nastaliq Urdu',serif;font-size:22px;color:var(--ledger);line-height:2.2;margin-top:14px;direction:rtl;text-align:left}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;height:54px;padding:0 24px;border-radius:14px;font-weight:700;text-decoration:none;font-size:16px}
+.btn.p{background:var(--ledger);color:#fff}.btn.s{border:1.5px solid var(--line);background:#fff}
+.print{position:relative;aspect-ratio:4/5;border-radius:28px;background:var(--ledger);overflow:hidden;box-shadow:0 30px 60px -20px rgba(12,59,46,.45)}
+.print svg{position:absolute;inset:-6%;width:112%;height:112%}
+.print .call{position:absolute;left:22px;right:22px;bottom:22px;background:#fff;border-radius:18px;padding:16px 18px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.call .t{font-size:13px;color:var(--alarm);font-weight:700}
+.call .h{font-size:19px;font-weight:700;margin:2px 0 8px}
+.call .r{display:flex;gap:8px}.call .r span{flex:1;text-align:center;font-size:14px;font-weight:700;padding:10px;border-radius:10px}
+.call .no{background:var(--alarm);color:#fff}.call .yes{border:1.5px solid var(--line)}
+/* evidence */
+.ev{background:var(--ink);color:#E6EEEA;padding:80px 0}
+.ev h2{font-size:clamp(28px,3.4vw,40px);letter-spacing:-.02em;line-height:1.15;max-width:22ch}
+.evgrid{display:grid;grid-template-columns:repeat(3,1fr);margin-top:44px;border-top:1px solid #2B3F37}
+.evgrid div{padding:26px 26px 0 0}
+.evgrid b{display:block;font-size:52px;letter-spacing:-.03em;line-height:1;color:#fff}
+.evgrid span{display:block;margin-top:10px;color:#A9BDB4;font-size:15px;max-width:28ch}
+.src{margin-top:34px;font-size:13px;color:#7E958B;max-width:80ch}
+/* how */
+section.blk{padding:84px 0}
+.blk h2{font-size:clamp(28px,3.4vw,40px);letter-spacing:-.02em;line-height:1.15;max-width:24ch;margin-bottom:14px}
+.blk .sub{color:var(--muted);max-width:60ch}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:44px;counter-reset:s}
+.steps div{padding:0 24px 0 0;border-left:2px solid var(--line);padding-left:18px}
+.steps div::before{counter-increment:s;content:counter(s);display:block;font-weight:700;color:var(--signal);font-size:15px;margin-bottom:8px}
+.steps h3{font-size:18px;margin-bottom:6px}.steps p{font-size:15px;color:var(--muted)}
+/* signals */
+.sig{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:start}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-weight:700;white-space:nowrap;padding-left:12px}
+td small{display:block;color:var(--muted);font-size:13px}
+.pol{margin-top:20px;display:grid;gap:8px;font-size:15px}
+.pol div{display:flex;gap:10px;align-items:center}.pol i{width:12px;height:12px;border-radius:3px;flex-shrink:0}
+/* screens */
+.screens{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+.scr{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;text-decoration:none;display:flex;flex-direction:column}
+.scr:hover{border-color:#9CCBB0}
+.scr .who{font-size:13px;color:var(--muted);font-weight:600}
+.scr h3{font-size:21px;margin:6px 0 8px}.scr p{font-size:15px;color:var(--muted);flex:1}
+.scr .go{margin-top:16px;font-weight:700;color:var(--ledger)}
+/* stack */
+.stack{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:34px;border-top:1px solid var(--line)}
+.stack div{padding:20px 20px 0 0}.stack b{display:block;font-size:17px}.stack span{font-size:14px;color:var(--muted)}
+.honest{margin-top:48px;padding:24px;border-radius:16px;background:#fff;border:1px dashed #B8C7BF;font-size:15px;color:var(--muted)}
+.honest b{color:var(--ink)}
+footer{padding:40px 0 60px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+@media (max-width:880px){.hero,.sig{grid-template-columns:1fr}.steps,.screens,.stack,.evgrid{grid-template-columns:1fr 1fr}nav .links{display:none}}
+@media (max-width:560px){.steps,.screens,.stack,.evgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="w">
+  <nav><div class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7FE0A8" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a8 8 0 0 0-8 8v2"/><path d="M20 11a8 8 0 0 0-3-6.2"/><path d="M8 20c1-2 1.5-4 1.5-6.5a2.5 2.5 0 0 1 5 0c0 3-.5 5.5-1.5 7.5"/><path d="M12 13.5c0 3.5-.8 6-2 8"/><path d="M17.5 14c0 2.5-.4 4.5-1.2 6.3"/></svg></div><b>Thumb Ledger</b>
+    <div class="links"><a href="#how">How it works</a><a href="#signals">Fraud Radar</a><a href="#try">Try it</a><a href="#stack">Built with</a></div></nav>
+
+  <header class="hero">
+    <div>
+      <h1>A copied thumb should never be enough to become you.</h1>
+      <p class="ur">آپ کا انگوٹھا، آپ کی اجازت</p>
+      <p class="lede">In Pakistan your thumbprint opens SIMs, bank accounts and wallets. Thumb Ledger makes every one of those scans ask your phone first.</p>
+      <div class="cta"><a class="btn p" href="/app/">Protect my thumbprint</a><a class="btn s" href="#how">See how it works</a></div>
+    </div>
+    <div class="print" aria-hidden="true">
+      <svg viewBox="0 0 200 250" fill="none" stroke="#7FE0A8" stroke-width="1.6" stroke-linecap="round" id="ridges" opacity=".55"></svg>
+      <div class="call"><div class="t">Faisalabad, 936 km from you, 2:14 am</div><div class="h">Was this you?</div><div class="r"><span class="no">Not me</span><span class="yes">Yes</span></div></div>
+    </div>
+  </header>
+</div>
+
+<section class="ev">
+  <div class="w">
+    <h2>Fingerprints leak from voter lists, forms and CNIC copies. Gangs cast them in silicone.</h2>
+    <div class="evgrid">
+      <div><b>6,000+</b><span>silicone fingerprints recovered in one FIA raid in Faisalabad (2021)</span></div>
+      <div><b>~7,000</b><span>SIMs activated in victims' names by that one ring, through 19 biometric devices</span></div>
+      <div><b>4,615</b><span>banking fraud complaints to the Banking Mohtasib in 2025, up from 4,171</span></div>
+    </div>
+    <p class="src">Figures from public FIA and Banking Mohtasib reports as summarised in news coverage. The victim learns about the SIM only when police arrive about a crime committed with it.</p>
+  </div>
+</section>
+
+<div class="w">
+  <section class="blk" id="how">
+    <h2>Your phone becomes the second factor for your thumb.</h2>
+    <p class="sub">A fingerprint can be copied. A key locked inside your phone's secure chip cannot. Thumb Ledger needs both.</p>
+    <div class="steps">
+      <div><h3>Bind once</h3><p>Face check against your NADRA photo, then your phone creates a passkey that never leaves its secure hardware.</p></div>
+      <div><h3>Every scan is scored</h3><p>When a franchise scans your thumb, Fraud Radar scores it in milliseconds: distance from your phone, a too-perfect print, the shop's history.</p></div>
+      <div><h3>Risky scans ask you</h3><p>Your phone rings with the shop, city and distance. You tap “Not me” and sign it with your key. No answer in 90 seconds means no.</p></div>
+      <div><h3>One tap exposes the ring</h3><p>A Gemini agent investigates the scanner, blocks every SIM it issued on stolen identities, alerts the other victims and writes the case file.</p></div>
+    </div>
+  </section>
+
+  <section class="blk" id="signals" style="padding-top:0">
+    <div class="sig">
+      <div>
+        <h2>Fraud Radar: why a silicone thumb looks different</h2>
+        <p class="sub">A real finger never lands the same way twice: pressure, angle, moisture and skin change every capture, so two scans of a real thumb match about 84 to 95 percent. A silicone cast is pressed the same way every time and matches 98 percent or more. That repeatability, plus where and when the scan happens, gives the copy away.</p>
+        <div class="pol">
+          <div><i style="background:var(--signal)"></i>Score under 30: allowed, logged in your ledger</div>
+          <div><i style="background:#E8A317"></i>30 to 70: your phone is asked first</div>
+          <div><i style="background:var(--alarm)"></i>Over 70: held until you answer, blocked if you don't</div>
+        </div>
+      </div>
+      <table>
+        <tr><td>Impossible travel<small>The scanner is more than 300 km from your phone</small></td><td>+35</td></tr>
+        <tr><td>Too-perfect print<small>0.98+ similarity to an earlier capture of your thumb</small></td><td>+25</td></tr>
+        <tr><td>Scanner serving the whole country<small>100+ CNICs from 4+ districts in 4 days</small></td><td>+20</td></tr>
+        <tr><td>Night-time scan<small>Between midnight and 6 am</small></td><td>+10</td></tr>
+        <tr><td>High-impact action<small>New SIM or key change, then bank and wallet</small></td><td>+6 to +10</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section class="blk" id="try" style="padding-top:0">
+    <h2>Three screens, one live system.</h2>
+    <p class="sub">Open the citizen app on your phone, then watch the operator screens react. Operator screens need the event key.</p>
+    <div class="screens">
+      <a class="scr" href="/app/"><span class="who">For citizens</span><h3>Thumb Ledger app</h3><p>Sign up in 30 seconds, see every use of your thumb and every SIM in your name, freeze your identity, answer alerts. English and Urdu.</p><span class="go">Open on your phone</span></a>
+      <a class="scr" href="/terminal/"><span class="who">Attack simulator</span><h3>Franchise scanner</h3><p>A biometric verification device as a fraudster uses it: real thumb or silicone copy, any CNIC, any shop.</p><span class="go">Open the scanner</span></a>
+      <a class="scr" href="/console/"><span class="who">For telcos, banks and PTA</span><h3>Fraud operations console</h3><p>Live map, Fraud Radar, device watchlist, the Gemini investigator and a replay of a 2021-style attack.</p><span class="go">Open the console</span></a>
+    </div>
+  </section>
+
+  <section class="blk" id="stack" style="padding-top:0">
+    <h2>Built with Google, secured by design.</h2>
+    <div class="stack">
+      <div><b>Gemini</b><span>Investigator agent that plans the takedown and writes the case file</span></div>
+      <div><b>Agent Development Kit</b><span>Tool-calling agent: profile device, link identities, block SIMs, notify, flag</span></div>
+      <div><b>Cloud Run</b><span>One container, HTTPS, live server-sent events to every screen</span></div>
+      <div><b>Cloud Build</b><span>Source to container on every deploy</span></div>
+    </div>
+    <div class="stack">
+      <div><b>WebAuthn passkeys</b><span>Decisions are signed by a key inside the phone's secure chip</span></div>
+      <div><b>Default deny</b><span>An unanswered alert is blocked; silence is never consent</span></div>
+      <div><b>No secrets in URLs</b><span>Single-use stream tickets, operator key kept out of logs</span></div>
+      <div><b>57 automated tests</b><span>Flows, edge cases and attacks: hijack, replay, forged decisions</span></div>
+    </div>
+    <div class="honest"><b>What is real and what is simulated.</b> Real: the risk engine, passkey signing, the owner veto, default deny, the agent and its tools, the live system. Simulated for the demo: NADRA and operator integrations, the scanner hardware and the face match. All CNICs and phone numbers are synthetic test data modelled on the 2021 case. In production this runs at PTA, telcos and banks, which already must report fraudulent SIMs and devices.</div>
+  </section>
+</div>
+<footer><div class="w">Thumb Ledger, GDG Kolachi Buildathon 03: Build, Secure, Scale. Synthetic data only.</div></footer>
+<script>
+(function(){ let s=''; for (let i=1;i<=17;i++){ const rx=i*6.4, ry=i*7.6, c=2*Math.PI*Math.sqrt((rx*rx+ry*ry)/2), gap=8+(i*37)%26, seg=c/(2+(i%3));
+  s += `<ellipse cx="100" cy="118" rx="${rx}" ry="${ry}" stroke-dasharray="${seg-gap} ${gap}" stroke-dashoffset="${(i*53)%90}"/>`; }
+  document.getElementById('ridges').innerHTML = s; })();
+</script>
+</body>
+</html>

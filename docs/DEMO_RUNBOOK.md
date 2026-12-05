@@ -37,13 +37,21 @@ The operator key (`ADMIN_TOKEN` on Cloud Run) locks the console, terminal, reset
 | Wi-Fi dies | Phone hotspot for laptops; the URL is public HTTPS |
 | Everything dies | Play the backup screen recording |
 
+## Before going on stage
+- Console header shows **Gemini live** (green chip). If it says Gemini offline, hover it for the reason; the offline investigator still runs the same steps.
+- If the agent panel looks empty after a reload, the transcript and case come back from the server automatically; click "Open case" in the agent panel.
+- No phone handy? Click **Investigate this scanner** on any red Fraud Radar item to run the agent from the console.
+
+## Closing line (Scale)
+Click **Replay 2021 attack**: 312 scans in 3 nights converge on one Faisalabad shop. "If only 5% of Pakistanis had Thumb Ledger, this ring stops at scan 21. 292 SIMs never get issued."
+
 ## Features to mention
 - Owner alert with a countdown: no answer in 90 s means it is **blocked** (silence is never consent).
 - Freeze my identity (like a credit freeze): every verification is refused until unfrozen.
 - SIMs in your name: block a SIM that isn't yours, which triggers the same investigation.
 - Full Urdu mode (Nastaliq, right-to-left).
 - Device watchlist on the console: the gang device stands out before anyone reports it (9 districts, 91% at night).
-- 52 automated tests: functional, edge cases and attacks (`backend/test_app.py`).
+- 57 automated tests: functional, edge cases and attacks (`backend/test_app.py`).
 
 ## Honest answers (Q&A)
 - **Data:** synthetic, modelled on the FIA Faisalabad 2021 case; CNICs are fake test numbers.

@@ -25,12 +25,12 @@ header{display:flex;align-items:center;gap:28px;padding:12px 20px;border-bottom:
 .live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--signal);margin-left:6px}
 .live i{width:7px;height:7px;border-radius:50%;background:var(--signal);animation:blink 1.6s infinite}
 @keyframes blink{50%{opacity:.25}}
-.kpis{display:flex;gap:30px}
+.kpis{display:flex;gap:22px}
 .kpi b{font-size:22px;font-weight:700;display:block;line-height:1.1;font-variant-numeric:tabular-nums}
 .kpi span{font-size:12px;color:var(--muted)}
 .kpi.red b{color:var(--alarm)}.kpi.grn b{color:var(--signal)}
 .hact{margin-left:auto;display:flex;gap:8px;align-items:center}
-.hbtn{height:34px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.hbtn{white-space:nowrap;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px;text-decoration:none}
 .hbtn:hover{color:var(--txt);border-color:#2E5a4b}
 .qrbtn{background:#fff;padding:3px;border-radius:6px;line-height:0}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:12px;padding:12px;min-height:0}
@@ -92,7 +92,22 @@ tr:last-child td{border:0}
 .keyov{position:fixed;inset:0;z-index:1200;background:rgba(4,12,9,.96);display:grid;place-items:center}
 .keyov form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px;width:360px}
 .keyov input{width:100%;height:44px;margin:14px 0;border-radius:9px;border:1px solid var(--line);background:#081510;color:var(--txt);padding:0 12px;font:inherit}
+.chip{white-space:nowrap;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line);color:var(--muted)}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.chip.ok{color:#6BE6A5;border-color:#1f5a40}.chip.ok i{background:var(--signal)}
+.chip.off{color:#F6C863;border-color:#5a4a1f}.chip.off i{background:var(--amber)}
+.inv{margin-top:8px;height:28px;padding:0 10px;border-radius:7px;background:rgba(255,77,61,.16);color:#FF9F94;font-size:12px;font-weight:700}
+.inv:hover{background:rgba(255,77,61,.28)}
+.caselink{color:#FF9F94;text-decoration:underline;font-weight:600;cursor:pointer}
+.rp{position:absolute;inset:0;z-index:600;background:rgba(6,16,12,.55);pointer-events:none}
+.rpcard{position:absolute;right:14px;top:14px;z-index:700;width:330px;background:rgba(8,21,16,.96);border:1px solid var(--line);border-radius:12px;padding:16px}
+.rpcard h3{font-size:15px;margin-bottom:2px}.rpcard .sub{font-size:12px;color:var(--muted)}
+.rpbig{font-size:42px;font-weight:700;color:var(--alarm);font-variant-numeric:tabular-nums;line-height:1.1;margin-top:10px}
+.rpclock{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted)}
+.rprow{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.rprow b{color:var(--signal);font-variant-numeric:tabular-nums}
 .hidden{display:none!important}
+@media (max-width:1380px){.kpi span{font-size:11px}.kpi b{font-size:19px}.brand span{display:none}}
 @media (max-width:1100px){.app{height:auto}.grid{grid-template-columns:1fr}.right{grid-template-rows:420px 420px}.kpis{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
@@ -110,6 +125,8 @@ tr:last-child td{border:0}
     <div class="kpi red"><b id="kCases">0</b><span>Open cases</span></div>
   </div>
   <div class="hact">
+    <span class="chip" id="gem" title="Gemini status for the investigator agent"><i></i>Checking Gemini…</span>
+    <button class="hbtn" id="replayBtn">Replay 2021 attack</button>
     <a class="hbtn" id="termLink" href="/terminal/" target="_blank">BVS terminal</a>
     <button class="hbtn" id="reset">Reset demo</button>
     <button class="qrbtn" id="qrbtn" title="Show sign-up QR"><div id="qr"></div></button>
@@ -122,6 +139,14 @@ tr:last-child td{border:0}
       <div class="ph"><h2>Pakistan, biometric verification devices</h2><small id="mapNote">41 franchise scanners</small></div>
       <div class="mapwrap"><div id="map"></div>
         <div class="banner hidden" id="banner"></div>
+        <div class="rp hidden" id="rpShade"></div>
+        <div class="rpcard hidden" id="rpCard"><h3>FSD-BVS-0019, Faisalabad: one franchise, 3 nights</h3><div class="sub">Modelled on the FIA Faisalabad 2021 case. Each line is a stolen identity verified with a silicone thumb.</div>
+          <div class="rpbig" id="rpN">0</div><div class="sub">SIMs issued without Thumb Ledger</div><div class="rpclock" id="rpClock"></div>
+          <div id="rpRes" class="hidden" style="margin-top:12px">
+            <div class="sub" style="margin-bottom:6px">With Thumb Ledger, the first protected victim gets a phone alert and taps “Not me”:</div>
+            <div id="rpRows"></div>
+            <div class="sub" style="margin-top:8px" id="rpRadar"></div>
+            <button class="hbtn" style="margin-top:12px" id="rpClose">Close replay</button></div></div>
         <div class="legend"><div><i style="background:#56756a"></i>Franchise scanner</div><div><i style="background:var(--alarm)"></i>High-risk scanner</div><div><i style="background:var(--signal)"></i>Citizen's phone</div></div>
       </div>
     </section>
@@ -178,7 +203,7 @@ async function api(path, body){
 }
 $('keyform').onsubmit = e => { e.preventDefault(); localStorage.setItem('tl_admin', $('keyin').value.trim()); location.reload(); };
 
-let meta, map, markers = {}, routeLayer = null, held = 0;
+let meta, map, markers = {}, routeLayer = null, held = 0, investigated = new Set();
 const riskColor = s => s > 70 ? 'var(--alarm)' : s >= 30 ? 'var(--amber)' : 'var(--signal)';
 const riskBg = s => s > 70 ? 'rgba(255,77,61,.16)' : s >= 30 ? 'rgba(242,178,51,.15)' : 'rgba(43,212,125,.12)';
 const DEC = {ALLOW:['Allowed','t-g'], ALLOW_FLAGGED:['Allowed, flagged','t-a'], PENDING_OWNER:['Asking owner','t-a'], HOLD:['Held','t-r'],
@@ -198,11 +223,16 @@ async function init(){
   meta.devices.forEach(d => { markers[d.device_id] = L.circleMarker(d.latlng, {radius:5, color:'#0A1A15', weight:1.5, fillColor:'#56756a', fillOpacity:.95})
     .bindTooltip(`<b>${esc(d.device_id)}</b><br>${esc(d.franchise_name)}`).addTo(map); });
   $('mapNote').textContent = meta.devices.length + ' franchise scanners';
-  await loadSnapshot(); listen();
+  await loadSnapshot(); listen(); gemini();
 }
 async function loadSnapshot(){
   const s = await api('/api/console/snapshot');
   kpis(s.counts); $('kCases').textContent = s.cases.length;
+  s.cases.forEach(c => investigated.add(c.device_id)); window._cases = s.cases;
+  if (s.agent_log && s.agent_log.length) { $('agent').innerHTML = ''; s.agent_log.forEach(st => agentStep(st.text, st.cls || ''));
+    if (s.cases.length) { const c = s.cases[s.cases.length - 1]; const d = document.createElement('div'); d.className = 'step';
+      d.innerHTML = `<span class="caselink">Open case ${esc(c.case_id)}</span>`; d.onclick = () => showCase(c); $('agent').appendChild(d); } }
+  $('agentStatus').textContent = s.agent_state && s.agent_state.status === 'investigating' ? 'Investigating ' + s.agent_state.device_id : (s.cases.length ? s.cases.length + ' case(s) open' : 'Idle');
   held = s.recent.concat(s.flagged).filter(e => ['BLOCKED_BY_OWNER','AUTO_BLOCKED','BLOCKED_FROZEN'].includes(e.decision)).length; $('kHeld').textContent = held;
   $('feed').innerHTML = ''; s.flagged.slice(0, 14).reverse().forEach(e => addEvent(e, false));
   renderWatch(s.watchlist);
@@ -221,10 +251,13 @@ function addEvent(e, live=true){
   const html = `<div class="score" style="color:${riskColor(s)};background:${riskBg(s)}">${s}</div>
     <div><div class="who">${esc(PUR[e.purpose] || e.purpose)}, ${esc(e.city)} <span class="mono" style="color:var(--muted);font-weight:400;font-size:12px">${esc(maskCnic(e.cnic))}</span></div>
       <div class="meta"><span class="mono">${esc(e.device_id)}</span>, ${new Date(e.ts).toLocaleTimeString('en-PK',{hour:'2-digit',minute:'2-digit'})}${e.signed ? ', <b style="color:var(--signal)">signed by owner</b>' : ''}${e.reported ? ', reported by owner' : ''}</div>
-      ${live && e.reasons && e.reasons.length ? `<ul>${e.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}</div>
+      ${live && e.reasons && e.reasons.length ? `<ul>${e.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+      ${s > 70 && !investigated.has(e.device_id) ? `<button class="inv" data-ev="${esc(e.event_id)}">Investigate this scanner</button>` : ''}</div>
     <span class="tagx ${d[1]}">${esc(d[0])}</span>`;
   if (!el) { el = document.createElement('div'); el.id = id; $('feed').prepend(el); }
   el.className = 'ev' + (live ? ' new' : ''); el.innerHTML = html;
+  const b = el.querySelector('.inv'); if (b) b.onclick = async () => { b.disabled = true; b.textContent = 'Starting investigation…';
+    try { await api('/api/investigate/' + encodeURIComponent(b.dataset.ev), {}); } catch(err){ b.textContent = err.message; } };
 }
 function route(alert){
   if (routeLayer) map.removeLayer(routeLayer);
@@ -253,13 +286,46 @@ async function listen(){
       if (['BLOCKED_BY_OWNER','AUTO_BLOCKED','BLOCKED_FROZEN'].includes(d.event.decision)) $('kHeld').textContent = ++held;
       if (d.event.decision === 'BLOCKED_BY_OWNER') banner(d.reported_sim ? 'Citizen reported a SIM that is not theirs' : 'Owner said “Not me”. Signed by their phone.');
       if (d.event.decision === 'AUTO_BLOCKED') banner('Owner did not answer in time: blocked by default'); }
-    if (d.type === 'investigation') { $('agent').innerHTML = ''; $('agentStatus').textContent = 'Investigating ' + d.device_id; $('agentStatus').className = 'status on'; }
+    if (d.type === 'investigation') { investigated.add(d.device_id); document.querySelectorAll('.inv').forEach(b => b.remove()); $('agent').innerHTML = ''; $('agentStatus').textContent = 'Investigating ' + d.device_id; $('agentStatus').className = 'status on'; }
     if (d.type === 'agent_step') agentStep(d.text, d.cls || '');
     if (d.type === 'case') { $('agentStatus').textContent = d.case.case_id + ' opened'; $('agentStatus').className = 'status'; showCase(d.case); loadSnapshot(); }
     if (d.type === 'stats') kpis(d.counts);
     if (d.type === 'reset') location.reload(); };
   es.onerror = () => { es.close(); setTimeout(listen, 2500); };
 }
+async function gemini(){
+  const c = $('gem');
+  try { const h = await api('/api/agent/health');
+    c.className = 'chip ' + (h.ok ? 'ok' : 'off'); c.innerHTML = '<i></i>' + (h.ok ? 'Gemini live' : 'Gemini offline');
+    c.title = (h.model ? h.model + ': ' : '') + (h.detail || ''); }
+  catch(e){ c.className = 'chip off'; c.innerHTML = '<i></i>Gemini status unknown'; }
+}
+// ---------------------------------------------------------------- replay the 2021 attack
+let rpLayer = null, rpTimer = null;
+$('replayBtn').onclick = async () => {
+  const r = await api('/api/console/replay');
+  clearInterval(rpTimer); if (rpLayer) map.removeLayer(rpLayer); if (routeLayer) map.removeLayer(routeLayer);
+  $('banner').classList.add('hidden'); $('rpRes').classList.add('hidden'); $('rpCard').classList.remove('hidden');
+  rpLayer = L.layerGroup().addTo(map);
+  const dev = r.device.latlng; L.circleMarker(dev, {radius:13, color:'#5c120c', weight:2, fillColor:'#FF4D3D', fillOpacity:1}).bindTooltip(r.device.device_id, {permanent:true, direction:'right'}).addTo(rpLayer);
+  map.flyTo([29.8, 69.8], 5.6, {duration:.8});
+  let i = 0; const evs = r.events, per = Math.max(1, Math.ceil(evs.length / 120));
+  rpTimer = setInterval(() => {
+    for (let k = 0; k < per && i < evs.length; k++, i++) {
+      const e = evs[i], jitter = [e.latlng[0] + (Math.random()-.5)*.8, e.latlng[1] + (Math.random()-.5)*.8];
+      L.polyline([jitter, dev], {color:'#FF4D3D', weight:1, opacity:.35}).addTo(rpLayer);
+      L.circleMarker(jitter, {radius:2.5, stroke:false, fillColor:'#FF8A7E', fillOpacity:.9}).addTo(rpLayer);
+      $('rpN').textContent = i + 1;
+      $('rpClock').textContent = new Date(e.ts).toLocaleString('en-PK', {weekday:'short', hour:'2-digit', minute:'2-digit'});
+    }
+    if (i >= evs.length) { clearInterval(rpTimer);
+      $('rpRows').innerHTML = [1, 5, 20].map(p => { const s = r.stops[p];
+        return `<div class="rprow"><span>If ${p}% of citizens used it: stopped at scan ${s.stopped_at_scan ?? 'none'}</span><b>${s.sims_prevented} SIMs prevented</b></div>`; }).join('');
+      $('rpRadar').textContent = `Even for unprotected citizens, Fraud Radar scored ${r.radar_flagged} of ${evs.length} scans as high risk, so they would be held for review.`;
+      $('rpRes').classList.remove('hidden'); }
+  }, 60);
+};
+$('rpClose').onclick = () => { clearInterval(rpTimer); if (rpLayer) map.removeLayer(rpLayer); $('rpCard').classList.add('hidden'); map.flyTo([29.6, 69.6], 5.6); };
 let lastCase = null;
 function showCase(c){
   lastCase = c; $('caseov').classList.remove('hidden');

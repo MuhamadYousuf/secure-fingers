@@ -297,3 +297,39 @@ def test_key_change_on_suspended_device_still_asks_owner(c):
     ev = c.post("/api/key-replace/request", headers=ADMIN, json={"cnic": "42101-1111111-1", "device_id": GANG}).json()
     assert ev["decision"] == "PENDING_OWNER"
     assert attack(c, "42101-1111111-1").json()["decision"] == "HOLD"   # SIMs on a suspended device are just held
+
+
+def test_landing_page(c):
+    r = c.get("/")
+    assert r.status_code == 200 and "Thumb Ledger" in r.text
+
+
+def test_agent_health_needs_admin_and_reports_offline(c):
+    assert c.get("/api/agent/health").status_code == 401
+    h = c.get("/api/agent/health", headers=ADMIN).json()
+    assert h["ok"] is False and "offline" in h["detail"]
+
+
+def test_replay_shows_adoption_impact(c):
+    assert c.get("/api/console/replay").status_code == 401
+    r = c.get("/api/console/replay", headers=ADMIN).json()
+    assert len(r["events"]) == 312 and r["radar_flagged"] > 280
+    s = r["stops"]
+    assert s["20"]["sims_prevented"] >= s["5"]["sims_prevented"] >= s["1"]["sims_prevented"] > 0
+    assert all("cnic" not in e for e in r["events"])        # no identities leaked in the replay
+
+
+def test_agent_transcript_survives_console_reload(c):
+    tok = register(c)
+    ev = attack(c, "42101-1111111-1").json()
+    c.post("/api/decision", headers=owner(tok), json={"alert_id": ev["alert_id"], "decision": "deny"})
+    for _ in range(40):
+        if main.S["cases"]:
+            break
+        time.sleep(0.25)
+    snap = c.get("/api/console/snapshot", headers=ADMIN).json()
+    assert len(snap["agent_log"]) >= 5 and snap["cases"] and snap["agent_state"]["status"] == "idle"
+    # a second "not me" on the same device links to the open case instead of re-running
+    tok2 = register(c, cnic="42101-7777777-7")
+    ev2 = attack(c, "42101-7777777-7").json()
+    assert ev2["decision"] == "HOLD"   # device already suspended by the first case

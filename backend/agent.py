@@ -24,7 +24,9 @@ def fmt(d):
 
 def say(text, cls=""):
     text = html.escape(str(text))
-    BROADCAST({"type": "agent_step", "text": text, "cls": cls})
+    step = {"type": "agent_step", "text": text, "cls": cls}
+    S.setdefault("agent_log", []).append(step)   # kept so a reloaded console can replay the investigation
+    BROADCAST(step)
 
 
 def _window(device_id, hours=96):
@@ -185,11 +187,14 @@ async def investigate(ev):
         say("Device %s is already under investigation; linking this report to the open case." % d, "text-slate-400")
         return
     busy.add(d)
+    S["agent_log"] = []
+    S["agent_state"] = {"status": "investigating", "device_id": d}
     BROADCAST({"type": "investigation", "device_id": d, "event": ev})
     try:
         await _investigate(ev)
     finally:
         busy.discard(d)
+        S["agent_state"] = {"status": "idle", "device_id": d}
 
 
 async def _investigate(ev):
@@ -214,22 +219,42 @@ async def _investigate(ev):
     await _run_offline(ev)
 
 
+_HEALTH = {"at": 0, "result": None}
+
+
+async def gemini_health():
+    import time
+    if _HEALTH["result"] and time.time() - _HEALTH["at"] < 300:
+        return _HEALTH["result"]
+    if not (os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")):
+        res = {"ok": False, "model": None, "detail": "No Gemini API key on the server: offline investigator will be used"}
+    else:
+        from google import genai
+        res = {"ok": False, "model": None, "detail": "All models busy"}
+        client = genai.Client()   # keep a reference: the client closes itself when garbage-collected
+        for model in FALLBACK_MODELS:
+            try:
+                r = await asyncio.wait_for(client.aio.models.generate_content(model=model, contents="Reply with the single word OK."), 15)
+                res = {"ok": True, "model": model, "detail": (r.text or "").strip()[:20]}
+                break
+            except Exception as ex:
+                res = {"ok": False, "model": model, "detail": str(ex)[:160]}
+    _HEALTH.update(at=__import__("time").time(), result=res)
+    return res
+
+
 def register(app, state, broadcast):
     global S, BROADCAST
     S, BROADCAST = state, broadcast
     state["on_block"] = investigate
-
-    @app.get("/api/agent/models")
-    def models():
-        from google import genai
-        try:
-            names = [m.name for m in genai.Client().models.list() if "gemini" in m.name]
-        except Exception as ex:
-            return {"error": str(ex)[:200]}
-        return {"configured": FALLBACK_MODELS, "available": names}
-
     from fastapi import HTTPException, Request
     from main import require_admin
+
+    @app.get("/api/agent/health")
+    async def health(request: Request):
+        """Operator check: is Gemini reachable with this server's key? One tiny call, cached for 5 minutes."""
+        require_admin(request)
+        return await gemini_health()
 
     @app.post("/api/investigate/{event_id}")
     async def run(event_id: str, request: Request):

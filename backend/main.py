@@ -85,6 +85,7 @@ def reset_state():
     S["cases"] = {}
     S["last_registered"] = None
     S["investigating"] = set()
+    S["agent_log"], S["agent_state"] = [], {"status": "idle"}
 
 
 reset_state()
@@ -189,7 +190,7 @@ def origin_and_rp(request: Request):
 # ------------------------------------------------------------------ pages
 @app.get("/")
 def root():
-    return RedirectResponse("/console/")
+    return FileResponse(WEB / "home" / "index.html")
 
 
 app.mount("/app", StaticFiles(directory=WEB / "app", html=True), name="app")
@@ -265,7 +266,33 @@ def snapshot(request: Request):
     return {"recent": recent, "flagged": flagged, "devices": list(S["devices"].values()),
             "counts": {"events": len(S["events"]), "registered": sum(1 for c in S["citizens"].values() if c.get("registered")),
                        "sims_blocked": sum(1 for s in S["sims"] if s["status"] == "blocked")},
-            "cases": list(S["cases"].values()), "watchlist": watchlist()}
+            "cases": list(S["cases"].values()), "watchlist": watchlist(),
+            "agent_log": S["agent_log"][-200:], "agent_state": S["agent_state"]}
+
+
+@app.get("/api/console/replay")
+def replay(request: Request):
+    """The 2021-style attack, scan by scan, plus when Thumb Ledger would have stopped it at different adoption rates."""
+    require_admin(request)
+    import hashlib
+    gang = S["meta"]["gang_device"]
+    evs = sorted(S["by_device"].get(gang, []), key=lambda e: e["ts"])
+    evs = [e for e in evs if not e.get("live")]
+    cities = S["meta"]["cities"]
+    out = [{"ts": e["ts"], "home": S["citizens"].get(e["cnic"], {}).get("home_city", "Karachi"),
+            "risk": e.get("risk_score", 0)} for e in evs]
+    for o in out:
+        o["latlng"] = cities.get(o["home"], cities["Karachi"])
+    protected = lambda cnic, pct: int(hashlib.sha256(cnic.encode()).hexdigest(), 16) % 100 < pct
+    stops = {}
+    for pct in (1, 5, 20):
+        idx = next((i for i, e in enumerate(evs) if protected(e["cnic"], pct)), None)
+        stops[pct] = {"stopped_at_scan": None if idx is None else idx + 1,
+                      "sims_prevented": 0 if idx is None else len(evs) - idx}
+    d = S["devices"][gang]
+    return {"device": {"device_id": gang, "latlng": d["latlng"], "franchise": d["franchise_name"], "city": d["city"]},
+            "events": out, "stops": stops,
+            "radar_flagged": sum(1 for e in evs if e.get("risk_score", 0) > 70)}
 
 
 def watchlist(n=6):
