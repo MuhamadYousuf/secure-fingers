@@ -5,6 +5,7 @@ If GOOGLE_API_KEY is missing or the model call fails, a scripted offline run use
 same tools so the demo never dies (it is labelled 'offline mode' on screen).
 """
 import asyncio
+import html
 import os
 import uuid
 from datetime import datetime, timedelta
@@ -15,6 +16,7 @@ MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
 
 
 def say(text, cls=""):
+    text = html.escape(str(text))
     BROADCAST({"type": "agent_step", "text": text, "cls": cls})
 
 
@@ -125,7 +127,7 @@ async def _run_offline(ev):
         say(why)
         await asyncio.sleep(0.9)
         r = fn(d)
-        say("&nbsp;&nbsp;-> %s" % r, "text-red-700")
+        say("  -> %s" % r, "text-red-700")
         lines.append(r)
     p, l, b = lines[0], lines[1], lines[2]
     summary = ("Device %s at %s (%s) verified %d CNICs in 4 days, %d of them from other cities, %d%% at night, "
@@ -134,7 +136,7 @@ async def _run_offline(ev):
                "Next step: FIA raid on the franchise and audit of staff with BVS access."
                % (d, p["franchise"], p["city"], l["distinct_cnics"], l["cnics_from_other_cities"], p["night_share_pct"],
                   p["avg_template_similarity"], b["sims_blocked"], l["distinct_cnics"]))
-    say(summary.replace("\n", "<br>"), "text-slate-900 font-sans")
+    say(summary, "text-slate-900 font-sans whitespace-pre-wrap")
     _case(ev, summary, "offline")
 
 
@@ -158,11 +160,11 @@ async def _run_adk(ev):
             continue
         for part in e.content.parts:
             if part.function_call:
-                say("&nbsp;&nbsp;tool: %s(%s)" % (part.function_call.name, part.function_call.args.get("device_id", "")), "text-indigo-700")
+                say("  tool: %s(%s)" % (part.function_call.name, part.function_call.args.get("device_id", "")), "text-indigo-700")
             elif part.function_response:
-                say("&nbsp;&nbsp;-> %s" % dict(part.function_response.response or {}), "text-red-700")
+                say("  -> %s" % dict(part.function_response.response or {}), "text-red-700")
             elif part.text:
-                say(part.text.replace("\n", "<br>"), "text-slate-900 font-sans")
+                say(part.text, "text-slate-900 font-sans whitespace-pre-wrap")
                 final.append(part.text)
     _case(ev, final[-1] if final else "", "gemini")
 

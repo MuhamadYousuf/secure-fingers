@@ -7,6 +7,7 @@ import asyncio
 import json
 import os
 import random
+import re
 import secrets
 import uuid
 from collections import defaultdict
@@ -76,6 +77,23 @@ def now():
     return datetime.now(PKT)
 
 
+CNIC_RE = re.compile(r"^\d{5}-\d{7}-\d$")
+PURPOSES = {"SIM", "bank", "wallet", "key_change"}
+
+
+def valid_cnic(cnic):
+    cnic = (cnic or "").strip()
+    if not CNIC_RE.match(cnic):
+        raise HTTPException(400, "Invalid CNIC format")
+    return cnic
+
+
+def guard_new_registration(cnic):
+    """A CNIC that already has a passkey can only get a new key through the guarded key_change flow."""
+    if cnic in S["credentials"] or S["citizens"].get(cnic, {}).get("registered"):
+        raise HTTPException(409, "This CNIC is already protected. Key replacement requires the owner's approval.")
+
+
 def origin_and_rp(request: Request):
     proto = request.headers.get("x-forwarded-proto", request.url.scheme)
     host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc))
@@ -105,7 +123,9 @@ def meta():
 
 
 @app.get("/api/stream")
-async def stream(request: Request, channel: str = "console"):
+async def stream(request: Request, channel: str = "console", token: str = ""):
+    if channel != "console":
+        require_owner(channel, token)
     q = asyncio.Queue()
     sub = (q, channel)
     SUBS.append(sub)
@@ -142,7 +162,8 @@ def snapshot():
 @app.post("/api/register/options")
 async def register_options(request: Request):
     body = await request.json()
-    cnic, name = body["cnic"].strip(), body.get("name", "Citizen").strip() or "Citizen"
+    cnic, name = valid_cnic(body.get("cnic")), (body.get("name", "Citizen").strip() or "Citizen")[:60]
+    guard_new_registration(cnic)
     city = body.get("home_city", "Karachi")
     cities = S["meta"]["cities"]
     if cnic not in S["citizens"]:
@@ -167,7 +188,10 @@ async def register_options(request: Request):
 @app.post("/api/register/verify")
 async def register_verify(request: Request):
     body = await request.json()
-    cnic = body["cnic"]
+    cnic = valid_cnic(body.get("cnic"))
+    guard_new_registration(cnic)
+    if "reg:" + cnic not in S["challenges"]:
+        raise HTTPException(400, "No registration in progress")
     origin, rp_id = origin_and_rp(request)
     try:
         v = verify_registration_response(credential=body["credential"], expected_challenge=S["challenges"].pop("reg:" + cnic),
@@ -183,10 +207,11 @@ async def register_verify(request: Request):
 async def register_simple(request: Request):
     """Fallback when a browser can't create a passkey (decisions will be marked UNSIGNED)."""
     body = await request.json()
-    cnic = body["cnic"].strip()
+    cnic = valid_cnic(body.get("cnic"))
+    guard_new_registration(cnic)
     cities = S["meta"]["cities"]
     city = body.get("home_city", "Karachi")
-    c = S["citizens"].setdefault(cnic, {"cnic": cnic, "name": body.get("name", "Citizen"), "home_city": city,
+    c = S["citizens"].setdefault(cnic, {"cnic": cnic, "name": str(body.get("name", "Citizen"))[:60], "home_city": city,
                                         "home_latlng": cities.get(city, cities["Karachi"]), "registered": False})
     if body.get("lat") is not None:
         c["phone_latlng"] = [body["lat"], body["lng"]]
@@ -198,12 +223,20 @@ def _finish_registration(cnic, signed):
     c["registered"], c["passkey"] = True, signed
     c.setdefault("phone_latlng", c["home_latlng"])  # phone is with the owner at home unless told otherwise
     S["last_registered"] = cnic
+    c["token"] = secrets.token_urlsafe(24)
     broadcast({"type": "registered", "cnic": cnic, "name": c["name"], "passkey": signed})
-    return {"ok": True, "cnic": cnic, "passkey": signed, "ledger": ledger(cnic)["events"]}
+    return {"ok": True, "cnic": cnic, "passkey": signed, "token": c["token"]}
+
+
+def require_owner(cnic, token):
+    c = S["citizens"].get(cnic)
+    if not c or not c.get("token") or not token or not secrets.compare_digest(c["token"], token):
+        raise HTTPException(403, "Not the owner of this identity")
 
 
 @app.get("/api/ledger/{cnic}")
-def ledger(cnic: str):
+def ledger(cnic: str, request: Request):
+    require_owner(cnic, request.headers.get("x-tl-token"))
     evs = [e for e in S["events"] if e["cnic"] == cnic][-50:][::-1]
     pending = [a for a in S["alerts"].values() if a["cnic"] == cnic and a["status"] == "pending"]
     return {"events": evs, "pending": pending, "citizen": S["citizens"].get(cnic)}
@@ -213,8 +246,10 @@ def ledger(cnic: str):
 @app.post("/api/verify-event")
 async def verify_event(request: Request):
     body = await request.json()
-    cnic, device_id = body["cnic"].strip(), body.get("device_id") or S["meta"]["gang_device"]
+    cnic, device_id = valid_cnic(body.get("cnic")), body.get("device_id") or S["meta"]["gang_device"]
     purpose, mode = body.get("purpose", "SIM"), body.get("mode", "silicone")
+    if purpose not in PURPOSES or mode not in ("silicone", "genuine") or device_id not in S["devices"]:
+        raise HTTPException(400, "Invalid purpose, mode or device")
     if cnic not in S["citizens"]:
         raise HTTPException(404, "CNIC not found in NADRA (demo dataset)")
     owner, device = S["citizens"][cnic], S["devices"][device_id]
@@ -260,7 +295,10 @@ async def key_replace(request: Request):
 @app.post("/api/decision/options")
 async def decision_options(request: Request):
     body = await request.json()
-    alert = S["alerts"][body["alert_id"]]
+    alert = S["alerts"].get(body.get("alert_id"))
+    if not alert:
+        raise HTTPException(404, "Unknown alert")
+    require_owner(alert["cnic"], request.headers.get("x-tl-token"))
     cred = S["credentials"].get(alert["cnic"])
     if not cred:
         return {"passkey": False}
@@ -277,6 +315,7 @@ async def decision(request: Request):
     alert = S["alerts"].get(body["alert_id"])
     if not alert or alert["status"] != "pending":
         raise HTTPException(409, "Alert already decided")
+    require_owner(alert["cnic"], request.headers.get("x-tl-token"))
     cnic, approve = alert["cnic"], body["decision"] == "approve"
     cred, signed = S["credentials"].get(cnic), False
     if cred:

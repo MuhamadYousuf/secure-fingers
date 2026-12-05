@@ -75,10 +75,13 @@
 const $ = id => document.getElementById(id);
 const SWA = window.SimpleWebAuthnBrowser;
 let me = JSON.parse(localStorage.getItem('tl_me') || 'null');
+if (me && !me.token) me = null;
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 let currentAlert = null, audioCtx = null;
 
 async function api(path, body) {
-  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+  const h = me && me.token ? {'X-TL-Token': me.token} : {};
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json', ...h}, body:JSON.stringify(body)} : {headers:h});
   const j = await r.json(); if (!r.ok) throw new Error(j.detail || r.statusText); return j;
 }
 function genCnic(){ return '42101-' + String(Math.floor(Math.random()*1e7)).padStart(7,'0') + '-' + (1+Math.floor(Math.random()*9)); }
@@ -106,7 +109,7 @@ async function register(simple) {
       const credential = await SWA.startRegistration({optionsJSON: opts});
       res = await api('/api/register/verify', {cnic: body.cnic, credential});
     }
-    me = {cnic: body.cnic, name: body.name, passkey: res.passkey};
+    me = {cnic: body.cnic, name: body.name, passkey: res.passkey, token: res.token};
     localStorage.setItem('tl_me', JSON.stringify(me));
     $('reg').classList.add('hidden'); showHome();
   } catch (e) { $('regmsg').textContent = e.message + (simple ? '' : ' (try the fallback link below)'); }
@@ -125,8 +128,8 @@ async function refreshLedger() {
   const l = await api('/api/ledger/' + encodeURIComponent(me.cnic));
   $('ledger').innerHTML = l.events.length ? l.events.map(e => `
     <div class="bg-white rounded-xl border p-3 flex justify-between gap-2">
-      <div><div class="text-sm font-semibold">${({SIM:'New SIM',bank:'Bank account',wallet:'Wallet account',reverify:'Re-verification',key_change:'Key replacement'})[e.purpose]||e.purpose} · ${e.city}</div>
-      <div class="text-xs text-slate-500">${new Date(e.ts).toLocaleString()} · ${e.device_id}</div></div>
+      <div><div class="text-sm font-semibold">${({SIM:'New SIM',bank:'Bank account',wallet:'Wallet account',reverify:'Re-verification',key_change:'Key replacement'})[e.purpose]||esc(e.purpose)} · ${esc(e.city)}</div>
+      <div class="text-xs text-slate-500">${new Date(e.ts).toLocaleString()} · ${esc(e.device_id)}</div></div>
       <div class="text-right">${chip(e.decision)}${e.signed?'<div class="text-[10px] text-emerald-700 mt-1">signed by your phone</div>':''}</div>
     </div>`).join('') : '<div class="text-sm text-slate-400">No uses of your identity yet.</div>';
   l.pending.forEach(showAlert);
@@ -138,7 +141,7 @@ function showHome() {
   refreshLedger(); listen();
 }
 function listen() {
-  const es = new EventSource('/api/stream?channel=' + encodeURIComponent(me.cnic));
+  const es = new EventSource('/api/stream?channel=' + encodeURIComponent(me.cnic) + '&token=' + encodeURIComponent(me.token));
   es.onmessage = m => { const d = JSON.parse(m.data);
     if (d.type === 'alert') showAlert(d.alert);
     if (d.type === 'decision') refreshLedger(); };
@@ -151,11 +154,11 @@ function showAlert(a) {
   currentAlert = a; const e = a.event, d = a.device;
   const key = a.kind === 'key_change';
   $('atitle').textContent = key ? 'Someone is trying to replace your identity key' : 'Your thumb was just used';
-  $('abody').innerHTML = `<div><b>${key ? 'Claim: "I lost my phone"' : ({SIM:'New SIM activation',bank:'Bank account opening',wallet:'Wallet account opening'})[e.purpose]||e.purpose}</b></div>
-    <div>${d.franchise_name}</div><div>${d.city} · device ${d.device_id}</div>
-    <div class="text-2xl font-extrabold mt-2">${a.distance_km} km from you</div>
-    <div class="text-sm opacity-90">Risk score ${e.risk_score}/100</div>`;
-  $('areasons').innerHTML = e.reasons.map(r => `<li>${r}</li>`).join('');
+  $('abody').innerHTML = `<div><b>${key ? 'Claim: "I lost my phone"' : ({SIM:'New SIM activation',bank:'Bank account opening',wallet:'Wallet account opening'})[e.purpose]||esc(e.purpose)}</b></div>
+    <div>${esc(d.franchise_name)}</div><div>${esc(d.city)} · device ${esc(d.device_id)}</div>
+    <div class="text-2xl font-extrabold mt-2">${esc(a.distance_km)} km from you</div>
+    <div class="text-sm opacity-90">Risk score ${esc(e.risk_score)}/100</div>`;
+  $('areasons').innerHTML = e.reasons.map(r => `<li>${esc(r)}</li>`).join('');
   $('amsg').textContent = ''; $('alert').classList.remove('hidden'); $("abody").classList.remove("shake"); void $("abody").offsetWidth; $("abody").classList.add("shake");
   if (navigator.vibrate) navigator.vibrate([400,150,400,150,800]); beep();
 }

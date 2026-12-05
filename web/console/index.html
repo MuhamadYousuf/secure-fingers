@@ -66,6 +66,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 let meta, map, layers = {}, lineLayer = null;
 async function api(path, body) {
   const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
@@ -94,9 +95,9 @@ function stats(c){ $('s_events').textContent = c.events.toLocaleString(); $('s_r
 function addFeed(e, live=true) {
   const id = 'f_' + e.event_id; let el = $(id);
   const html = `<div class="flex justify-between gap-2">
-      <div><div class="font-semibold text-sm">${e.cnic} <span class="text-xs text-slate-400">${e.purpose} · ${e.city}</span></div>
-      <div class="text-[11px] text-slate-500">${new Date(e.ts).toLocaleString()} · ${e.device_id}${e.signed ? ' · <b class="text-emerald-700">signed</b>' : ''}</div>
-      ${e.reasons && live ? `<ul class="text-[11px] text-slate-600 list-disc pl-4 mt-1">${e.reasons.map(r=>`<li>${r}</li>`).join('')}</ul>` : ''}</div>
+      <div><div class="font-semibold text-sm">${esc(e.cnic)} <span class="text-xs text-slate-400">${esc(e.purpose)} · ${esc(e.city)}</span></div>
+      <div class="text-[11px] text-slate-500">${new Date(e.ts).toLocaleString()} · ${esc(e.device_id)}${e.signed ? ' · <b class="text-emerald-700">signed</b>' : ''}</div>
+      ${e.reasons && live ? `<ul class="text-[11px] text-slate-600 list-disc pl-4 mt-1">${e.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>` : ''}</div>
       <div class="text-right shrink-0"><div class="text-lg font-bold" style="color:${riskColor(e.risk_score||0)}">${e.risk_score ?? '-'}</div>
       <div class="text-[10px] text-slate-500">${LABEL[e.decision] || e.decision || ''}</div></div></div>`;
   if (!el) { el = document.createElement('div'); el.id = id; el.className = 'border rounded-lg p-2 ' + (live ? 'flash border-red-200' : ''); $('feed').prepend(el); }
@@ -115,7 +116,7 @@ function travelLine(alert) {
   $('banner').classList.remove('hidden');
 }
 
-function agentLine(t, cls='') { $('agent').insertAdjacentHTML('beforeend', `<div class="${cls}">${t}</div>`); $('agent').scrollTop = 1e9; }
+function agentLine(t, cls='') { const d = document.createElement('div'); d.className = cls; d.innerHTML = t; $('agent').appendChild(d); $('agent').scrollTop = 1e9; }
 
 function listen() {
   const es = new EventSource('/api/stream?channel=console');
@@ -162,12 +163,12 @@ function showCase(c) {
   cy.nodes().forEach(n => { if (targets[n.id()]) n.animate({position: targets[n.id()]}, {duration: 1400 + Math.random()*900, easing:'ease-out-cubic'}); });
   setTimeout(() => cy.animate({fit:{eles: cy.elements(), padding: 30}}, {duration: 600}), 2400);
   $('casefile').innerHTML = `<div class="text-xs text-slate-500">Case file · ${c.case_id}</div>
-    <h3 class="font-bold text-lg mb-2">${c.headline || ''}</h3>
+    <h3 class="font-bold text-lg mb-2">${esc(c.headline)}</h3>
     <div class="grid grid-cols-3 gap-2 mb-3 text-center">
       <div class="bg-red-50 rounded p-2"><div class="text-xl font-bold text-red-700">${c.sims.length}</div><div class="text-[10px]">SIMs blocked</div></div>
       <div class="bg-red-50 rounded p-2"><div class="text-xl font-bold text-red-700">${c.victims.length}</div><div class="text-[10px]">victims alerted</div></div>
       <div class="bg-red-50 rounded p-2"><div class="text-xl font-bold text-red-700">${c.night_pct}%</div><div class="text-[10px]">at night</div></div></div>
-    <div class="whitespace-pre-wrap text-[13px] leading-relaxed">${c.summary || ''}</div>`;
+    <div class="whitespace-pre-wrap text-[13px] leading-relaxed">${esc(c.summary)}</div>`;
 }
 $('gclose').onclick = () => $('gwrap').classList.add('hidden');
 $('reset').onclick = () => api('/api/reset', {});
