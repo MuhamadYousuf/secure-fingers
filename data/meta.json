@@ -1,0 +1,54 @@
+{
+ "generated_at": "2026-12-05T12:00:00+05:00",
+ "gang_device": "FSD-BVS-0019",
+ "cities": {
+  "Karachi": [
+   24.8607,
+   67.0011
+  ],
+  "Lahore": [
+   31.5204,
+   74.3587
+  ],
+  "Islamabad": [
+   33.6844,
+   73.0479
+  ],
+  "Faisalabad": [
+   31.4504,
+   73.135
+  ],
+  "Hyderabad": [
+   25.396,
+   68.3578
+  ],
+  "Multan": [
+   30.1575,
+   71.5249
+  ],
+  "Peshawar": [
+   34.0151,
+   71.5249
+  ],
+  "Quetta": [
+   30.1798,
+   66.975
+  ],
+  "Sukkur": [
+   27.7052,
+   68.8574
+  ],
+  "Gujranwala": [
+   32.1877,
+   74.1945
+  ]
+ },
+ "counts": {
+  "citizens": 1200,
+  "devices": 41,
+  "events": 5318,
+  "sims": 1848,
+  "gang_events": 312,
+  "gang_victims": 287
+ }
+}

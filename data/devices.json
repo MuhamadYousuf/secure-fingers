@@ -1,0 +1,494 @@
+[
+ {
+  "device_id": "LAH-BVS-0001",
+  "operator": "Jazz",
+  "franchise_id": "FR-001",
+  "franchise_name": "Lahore Mobile Point 1",
+  "city": "Lahore",
+  "latlng": [
+   31.54651,
+   74.33112
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "ISL-BVS-0002",
+  "operator": "Jazz",
+  "franchise_id": "FR-002",
+  "franchise_name": "Islamabad Mobile Point 2",
+  "city": "Islamabad",
+  "latlng": [
+   33.7035,
+   73.0903
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "LAH-BVS-0003",
+  "operator": "Ufone",
+  "franchise_id": "FR-003",
+  "franchise_name": "Lahore Mobile Point 3",
+  "city": "Lahore",
+  "latlng": [
+   31.46978,
+   74.31478
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "FAI-BVS-0004",
+  "operator": "Jazz",
+  "franchise_id": "FR-004",
+  "franchise_name": "Faisalabad Mobile Point 4",
+  "city": "Faisalabad",
+  "latlng": [
+   31.45702,
+   73.15835
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "SUK-BVS-0005",
+  "operator": "Ufone",
+  "franchise_id": "FR-005",
+  "franchise_name": "Sukkur Mobile Point 5",
+  "city": "Sukkur",
+  "latlng": [
+   27.67498,
+   68.86705
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "KAR-BVS-0006",
+  "operator": "Zong",
+  "franchise_id": "FR-006",
+  "franchise_name": "Karachi Mobile Point 6",
+  "city": "Karachi",
+  "latlng": [
+   24.88212,
+   66.98383
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "ISL-BVS-0007",
+  "operator": "Zong",
+  "franchise_id": "FR-007",
+  "franchise_name": "Islamabad Mobile Point 7",
+  "city": "Islamabad",
+  "latlng": [
+   33.73383,
+   73.03023
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "LAH-BVS-0008",
+  "operator": "Ufone",
+  "franchise_id": "FR-008",
+  "franchise_name": "Lahore Mobile Point 8",
+  "city": "Lahore",
+  "latlng": [
+   31.4768,
+   74.39627
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "GUJ-BVS-0009",
+  "operator": "Telenor",
+  "franchise_id": "FR-009",
+  "franchise_name": "Gujranwala Mobile Point 9",
+  "city": "Gujranwala",
+  "latlng": [
+   32.2209,
+   74.21934
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "SUK-BVS-0010",
+  "operator": "Jazz",
+  "franchise_id": "FR-010",
+  "franchise_name": "Sukkur Mobile Point 10",
+  "city": "Sukkur",
+  "latlng": [
+   27.75635,
+   68.84427
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "SUK-BVS-0011",
+  "operator": "Telenor",
+  "franchise_id": "FR-011",
+  "franchise_name": "Sukkur Mobile Point 11",
+  "city": "Sukkur",
+  "latlng": [
+   27.74081,
+   68.87021
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "MUL-BVS-0012",
+  "operator": "Zong",
+  "franchise_id": "FR-012",
+  "franchise_name": "Multan Mobile Point 12",
+  "city": "Multan",
+  "latlng": [
+   30.17962,
+   71.4758
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "FAI-BVS-0013",
+  "operator": "Telenor",
+  "franchise_id": "FR-013",
+  "franchise_name": "Faisalabad Mobile Point 13",
+  "city": "Faisalabad",
+  "latlng": [
+   31.50286,
+   73.17341
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "LAH-BVS-0014",
+  "operator": "Ufone",
+  "franchise_id": "FR-014",
+  "franchise_name": "Lahore Mobile Point 14",
+  "city": "Lahore",
+  "latlng": [
+   31.4964,
+   74.37337
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "MUL-BVS-0015",
+  "operator": "Zong",
+  "franchise_id": "FR-015",
+  "franchise_name": "Multan Mobile Point 15",
+  "city": "Multan",
+  "latlng": [
+   30.14347,
+   71.4935
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "HYD-BVS-0016",
+  "operator": "Jazz",
+  "franchise_id": "FR-016",
+  "franchise_name": "Hyderabad Mobile Point 16",
+  "city": "Hyderabad",
+  "latlng": [
+   25.4078,
+   68.32225
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "FAI-BVS-0017",
+  "operator": "Zong",
+  "franchise_id": "FR-017",
+  "franchise_name": "Faisalabad Mobile Point 17",
+  "city": "Faisalabad",
+  "latlng": [
+   31.44632,
+   73.11013
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "SUK-BVS-0018",
+  "operator": "Zong",
+  "franchise_id": "FR-018",
+  "franchise_name": "Sukkur Mobile Point 18",
+  "city": "Sukkur",
+  "latlng": [
+   27.72516,
+   68.89447
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "KAR-BVS-0019",
+  "operator": "Zong",
+  "franchise_id": "FR-019",
+  "franchise_name": "Karachi Mobile Point 19",
+  "city": "Karachi",
+  "latlng": [
+   24.89549,
+   67.03408
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "PES-BVS-0020",
+  "operator": "Telenor",
+  "franchise_id": "FR-020",
+  "franchise_name": "Peshawar Mobile Point 20",
+  "city": "Peshawar",
+  "latlng": [
+   33.9682,
+   71.56956
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "GUJ-BVS-0021",
+  "operator": "Telenor",
+  "franchise_id": "FR-021",
+  "franchise_name": "Gujranwala Mobile Point 21",
+  "city": "Gujranwala",
+  "latlng": [
+   32.15663,
+   74.19442
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "QUE-BVS-0022",
+  "operator": "Zong",
+  "franchise_id": "FR-022",
+  "franchise_name": "Quetta Mobile Point 22",
+  "city": "Quetta",
+  "latlng": [
+   30.15438,
+   66.94761
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "SUK-BVS-0023",
+  "operator": "Telenor",
+  "franchise_id": "FR-023",
+  "franchise_name": "Sukkur Mobile Point 23",
+  "city": "Sukkur",
+  "latlng": [
+   27.7319,
+   68.84966
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "GUJ-BVS-0024",
+  "operator": "Ufone",
+  "franchise_id": "FR-024",
+  "franchise_name": "Gujranwala Mobile Point 24",
+  "city": "Gujranwala",
+  "latlng": [
+   32.17278,
+   74.24826
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "ISL-BVS-0025",
+  "operator": "Ufone",
+  "franchise_id": "FR-025",
+  "franchise_name": "Islamabad Mobile Point 25",
+  "city": "Islamabad",
+  "latlng": [
+   33.64017,
+   72.99894
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "LAH-BVS-0026",
+  "operator": "Zong",
+  "franchise_id": "FR-026",
+  "franchise_name": "Lahore Mobile Point 26",
+  "city": "Lahore",
+  "latlng": [
+   31.53418,
+   74.39028
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "PES-BVS-0027",
+  "operator": "Jazz",
+  "franchise_id": "FR-027",
+  "franchise_name": "Peshawar Mobile Point 27",
+  "city": "Peshawar",
+  "latlng": [
+   34.00264,
+   71.53527
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "QUE-BVS-0028",
+  "operator": "Telenor",
+  "franchise_id": "FR-028",
+  "franchise_name": "Quetta Mobile Point 28",
+  "city": "Quetta",
+  "latlng": [
+   30.23073,
+   67.014
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "KAR-BVS-0029",
+  "operator": "Jazz",
+  "franchise_id": "FR-029",
+  "franchise_name": "Karachi Mobile Point 29",
+  "city": "Karachi",
+  "latlng": [
+   24.88034,
+   67.0051
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "HYD-BVS-0030",
+  "operator": "Telenor",
+  "franchise_id": "FR-030",
+  "franchise_name": "Hyderabad Mobile Point 30",
+  "city": "Hyderabad",
+  "latlng": [
+   25.35401,
+   68.35075
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "QUE-BVS-0031",
+  "operator": "Jazz",
+  "franchise_id": "FR-031",
+  "franchise_name": "Quetta Mobile Point 31",
+  "city": "Quetta",
+  "latlng": [
+   30.22886,
+   67.01563
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "HYD-BVS-0032",
+  "operator": "Zong",
+  "franchise_id": "FR-032",
+  "franchise_name": "Hyderabad Mobile Point 32",
+  "city": "Hyderabad",
+  "latlng": [
+   25.39683,
+   68.31525
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "HYD-BVS-0033",
+  "operator": "Zong",
+  "franchise_id": "FR-033",
+  "franchise_name": "Hyderabad Mobile Point 33",
+  "city": "Hyderabad",
+  "latlng": [
+   25.35847,
+   68.38618
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "SUK-BVS-0034",
+  "operator": "Jazz",
+  "franchise_id": "FR-034",
+  "franchise_name": "Sukkur Mobile Point 34",
+  "city": "Sukkur",
+  "latlng": [
+   27.7159,
+   68.85617
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "LAH-BVS-0035",
+  "operator": "Telenor",
+  "franchise_id": "FR-035",
+  "franchise_name": "Lahore Mobile Point 35",
+  "city": "Lahore",
+  "latlng": [
+   31.56134,
+   74.39456
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "HYD-BVS-0036",
+  "operator": "Zong",
+  "franchise_id": "FR-036",
+  "franchise_name": "Hyderabad Mobile Point 36",
+  "city": "Hyderabad",
+  "latlng": [
+   25.34821,
+   68.39867
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "LAH-BVS-0037",
+  "operator": "Jazz",
+  "franchise_id": "FR-037",
+  "franchise_name": "Lahore Mobile Point 37",
+  "city": "Lahore",
+  "latlng": [
+   31.54547,
+   74.39286
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "SUK-BVS-0038",
+  "operator": "Zong",
+  "franchise_id": "FR-038",
+  "franchise_name": "Sukkur Mobile Point 38",
+  "city": "Sukkur",
+  "latlng": [
+   27.66503,
+   68.85473
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "SUK-BVS-0039",
+  "operator": "Zong",
+  "franchise_id": "FR-039",
+  "franchise_name": "Sukkur Mobile Point 39",
+  "city": "Sukkur",
+  "latlng": [
+   27.6798,
+   68.89766
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "PES-BVS-0040",
+  "operator": "Zong",
+  "franchise_id": "FR-040",
+  "franchise_name": "Peshawar Mobile Point 40",
+  "city": "Peshawar",
+  "latlng": [
+   34.06147,
+   71.5525
+  ],
+  "status": "ok"
+ },
+ {
+  "device_id": "FSD-BVS-0019",
+  "operator": "Zong",
+  "franchise_id": "FR-019",
+  "franchise_name": "Madina Mobile Franchise, Jhang Bazaar",
+  "city": "Faisalabad",
+  "latlng": [
+   31.4187,
+   73.0791
+  ],
+  "status": "ok"
+ }
+]
