@@ -345,9 +345,13 @@ function showCase(c){
     {selector:'node[kind="dev"]', style:{'background-color':'#FF4D3D', width:84, height:84, label:'data(label)', 'text-wrap':'wrap', 'text-max-width':110, color:'#fff', 'font-size':9, 'text-valign':'center', 'border-width':5, 'border-color':'#5c120c', 'font-family':'Instrument Sans'}},
     {selector:'node[kind="me"]', style:{'background-color':'#2BD47D', width:26, height:26, label:'data(label)', color:'#6BE6A5', 'font-size':12, 'font-weight':'bold', 'text-valign':'top', 'text-margin-y':-6, 'font-family':'Instrument Sans'}},
     {selector:'edge', style:{width:.8, 'line-color':'#FF4D3D', opacity:.3}}, {selector:'edge[kind="me"]', style:{width:3, 'line-color':'#2BD47D', opacity:1}}]});
-  cy.fit(undefined, 40);
+  // Every node starts at the centre, so fitting to the elements gives a degenerate viewport and the
+  // burst ends up in a corner. Centre the viewport on the final ring layout instead, once the overlay has a size.
+  const centre = () => { cy.resize(); const b = $('graph').getBoundingClientRect(), R = 356 + 70;
+    cy.viewport({zoom: Math.min(b.width, b.height) / (2 * R), pan: {x: b.width / 2, y: b.height / 2}}); };
+  centre(); requestAnimationFrame(centre);
   cy.nodes().forEach(n => targets[n.id()] && n.animate({position:targets[n.id()]}, {duration:1300 + Math.random()*900, easing:'ease-out-cubic'}));
-  setTimeout(() => cy.animate({fit:{eles:cy.elements(), padding:30}}, {duration:600}), 2300);
+  setTimeout(() => { cy.resize(); cy.animate({fit:{eles:cy.elements(), padding:30}}, {duration:600}); }, 2300);
   const byCity = {}; others.forEach(v => byCity[v.home_city] = (byCity[v.home_city] || 0) + 1);
   $('casefile').innerHTML = `<div style="font-size:12px;color:#5E6E67">${esc(c.case_id)}, ${new Date().toLocaleString('en-PK')}</div>
     <h3>${esc(c.headline)}</h3>
