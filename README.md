@@ -11,16 +11,66 @@ Thumb Ledger makes the CNIC owner's phone the second factor for their thumb:
 3. **Risky scans ask the owner.** The phone shows shop, city and distance. "Not me" is signed with the passkey. No answer in 90 seconds means **blocked** (default deny).
 4. **One tap exposes the ring.** A Gemini agent (Google ADK) investigates the scanner, blocks every SIM it issued on stolen identities, notifies the other victims, suspends the device and writes the FIA/PTA case file.
 
-## Try it
+## Try it (judges start here)
 
-Live: https://thumb-ledger-842397222016.asia-south1.run.app
+Live app: **https://thumb-ledger-842397222016.asia-south1.run.app**
 
-| Screen | Path | Who |
+| Screen | Full URL | Who |
 |---|---|---|
-| Landing page | `/` | Everyone |
-| Citizen app (PWA, English and Urdu) | `/app/` | Citizens, on a phone |
-| Franchise scanner (attack simulator) | `/terminal/#key=OPERATOR_KEY` | Demo operator |
-| Fraud operations console | `/console/#key=OPERATOR_KEY` | Telcos, banks, PTA |
+| Landing page | https://thumb-ledger-842397222016.asia-south1.run.app/ | Everyone |
+| Citizen app (PWA, English and Urdu) | https://thumb-ledger-842397222016.asia-south1.run.app/app/ | Citizens, on a phone. No key needed |
+| Franchise scanner (attack simulator) | https://thumb-ledger-842397222016.asia-south1.run.app/terminal/ | Operator key needed |
+| Fraud operations console | https://thumb-ledger-842397222016.asia-south1.run.app/console/ | Operator key needed |
+
+The landing page also has an **Operator console** button (top right) and a "Try it" section linking all three screens.
+
+### The operator key
+
+The scanner and console show citizens' verification data and can reset the demo, so they are locked with an operator key.
+**Operator key for judges: `f2b6fd4422b097d5`**
+
+One-click links with the key already filled in:
+- Console: https://thumb-ledger-842397222016.asia-south1.run.app/console/#key=f2b6fd4422b097d5
+- Scanner: https://thumb-ledger-842397222016.asia-south1.run.app/terminal/#key=f2b6fd4422b097d5
+
+Other ways to use it:
+- Open a screen and paste the key into the **Operator sign-in** box that appears. It is remembered in that browser.
+- Or open the URL with the key after a `#`, for example `https://thumb-ledger-842397222016.asia-south1.run.app/console/#key=THE_KEY`. The part after `#` is never sent to the server, and the page removes it from the address bar.
+
+### How to test it (about 5 minutes)
+
+You need a laptop. A phone makes it more realistic, but a second browser tab works too.
+
+1. **Open the three screens.**
+   - On the laptop, open the **console** and the **scanner** in two tabs and enter the operator key.
+   - On your phone (or a third tab), open the **citizen app**. On the console you can click the small QR code to get a big one to scan.
+   - Optional: click **Reset demo** in the console header for clean numbers.
+2. **Sign up as a citizen.**
+   - In the app, tap **Use a demo identity** (a synthetic CNIC that already has a rogue 4 am SIM in its name), then Continue.
+   - Do the face check (any face works; the match is simulated).
+   - Tap **Create identity key**. Your phone or laptop asks for your fingerprint, face or PIN to create a passkey.
+   - If your device can't create one, tap **My phone can't create a key (demo fallback)**.
+3. **Attack with a copied thumb.**
+   - In the scanner, click **Latest sign-up** (fills the CNIC you just registered).
+   - Pick scanner **FSD-BVS-0019** (Faisalabad), keep **Silicone copy** selected, and press **Scan thumb**.
+   - The console map draws an impossible-travel line and Fraud Radar scores the scan.
+4. **Answer as the owner.**
+   - The citizen app shows a full-screen red alert with the shop, city and distance.
+   - Tap **Not me** and confirm with your fingerprint, face or PIN. The decision is signed with your passkey.
+   - The scanner flips to **Blocked by owner**. If you don't answer within 90 seconds it is blocked anyway.
+5. **Watch the Gemini agent.**
+   - The console's agent panel investigates the scanner: it links the stolen identities, blocks the SIMs, notifies other victims and suspends the device.
+   - A case graph and a downloadable case file open when it finishes.
+   - Scanning again on that device now shows **Held**: the device is suspended.
+6. **Try the other features.**
+   - Scanner: **Try to steal the identity key ("I lost my phone")**. The owner's phone is asked again.
+   - App: open the **SIMs** tab and tap **Not mine, block this SIM** on the 4 am SIM.
+   - App: turn on **Freeze my identity**, scan again, and see it refused.
+   - App: switch to Urdu.
+   - Console: click **Replay 2021 attack** to see when Thumb Ledger would have stopped the real Faisalabad ring at 1%, 5% and 20% adoption.
+   - Console: click **Investigate this scanner** on any red Fraud Radar item to run the agent without a phone.
+
+The console header shows whether Gemini is live. If Gemini is busy, an offline investigator runs the same tools, so the flow still completes.
 
 ## Features
 

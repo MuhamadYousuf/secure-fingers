@@ -22,6 +22,8 @@ nav{display:flex;align-items:center;gap:12px;padding:22px 0}
 nav b{font-size:18px}
 nav .links{margin-left:auto;display:flex;gap:22px;font-size:15px;font-weight:600}
 nav .links a{text-decoration:none;color:var(--muted)}nav .links a:hover{color:var(--ink)}
+nav .opbtn{margin-left:22px;padding:9px 16px;border-radius:10px;background:var(--ink);color:#fff;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}
+@media (max-width:880px){nav .opbtn{margin-left:auto}}
 /* hero */
 .hero{display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center;padding:56px 0 80px}
 .hero h1{font-size:clamp(40px,5.4vw,68px);line-height:1.02;letter-spacing:-.035em;font-weight:700}
@@ -81,14 +83,14 @@ footer{padding:40px 0 60px;color:var(--muted);font-size:14px;border-top:1px soli
 <body>
 <div class="w">
   <nav><div class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7FE0A8" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a8 8 0 0 0-8 8v2"/><path d="M20 11a8 8 0 0 0-3-6.2"/><path d="M8 20c1-2 1.5-4 1.5-6.5a2.5 2.5 0 0 1 5 0c0 3-.5 5.5-1.5 7.5"/><path d="M12 13.5c0 3.5-.8 6-2 8"/><path d="M17.5 14c0 2.5-.4 4.5-1.2 6.3"/></svg></div><b>Thumb Ledger</b>
-    <div class="links"><a href="#how">How it works</a><a href="#signals">Fraud Radar</a><a href="#try">Try it</a><a href="#stack">Built with</a></div></nav>
+    <div class="links"><a href="#how">How it works</a><a href="#signals">Fraud Radar</a><a href="#try">Try it</a><a href="#stack">Built with</a></div><a class="opbtn" href="/console/">Operator console</a></nav>
 
   <header class="hero">
     <div>
       <h1>A copied thumb should never be enough to become you.</h1>
       <p class="ur">آپ کا انگوٹھا، آپ کی اجازت</p>
       <p class="lede">In Pakistan your thumbprint opens SIMs, bank accounts and wallets. Thumb Ledger makes every one of those scans ask your phone first.</p>
-      <div class="cta"><a class="btn p" href="/app/">Protect my thumbprint</a><a class="btn s" href="#how">See how it works</a></div>
+      <div class="cta"><a class="btn p" href="/app/">Protect my thumbprint</a><a class="btn s" href="/console/">Open the operator console</a><a class="btn s" href="#how">See how it works</a></div>
     </div>
     <div class="print" aria-hidden="true">
       <svg viewBox="0 0 200 250" fill="none" stroke="#7FE0A8" stroke-width="1.6" stroke-linecap="round" id="ridges" opacity=".55"></svg>
@@ -144,7 +146,7 @@ footer{padding:40px 0 60px;color:var(--muted);font-size:14px;border-top:1px soli
 
   <section class="blk" id="try" style="padding-top:0">
     <h2>Three screens, one live system.</h2>
-    <p class="sub">Open the citizen app on your phone, then watch the operator screens react. Operator screens need the event key.</p>
+    <p class="sub">Open the citizen app on your phone, then watch the operator screens react. The scanner and console need the operator key. Judges: the key is in the README.</p>
     <div class="screens">
       <a class="scr" href="/app/"><span class="who">For citizens</span><h3>Thumb Ledger app</h3><p>Sign up in 30 seconds, see every use of your thumb and every SIM in your name, freeze your identity, answer alerts. English and Urdu.</p><span class="go">Open on your phone</span></a>
       <a class="scr" href="/terminal/"><span class="who">Attack simulator</span><h3>Franchise scanner</h3><p>A biometric verification device as a fraudster uses it: real thumb or silicone copy, any CNIC, any shop.</p><span class="go">Open the scanner</span></a>

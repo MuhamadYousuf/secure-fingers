@@ -19,7 +19,7 @@ The operator key (`ADMIN_TOKEN` on Cloud Run) locks the console, terminal, reset
 |---|---|---|
 | 0:00 | Presenter | Hold up the fake thumb: "FIA caught one gang with 6,000 of these..." |
 | 0:20 | Presenter | Click the small QR on the console → big QR. Judge scans, taps **Use a demo identity** (it already has a rogue 4 am Faisalabad SIM in the SIMs tab), Continue, face check, **Create identity key**, unlocks with their phone |
-| 0:45 | Attacker | Terminal: click **Latest registered** (fills the judge's CNIC), device = FSD-BVS-0019, press **Silicone thumb** (press the prop on the laptop for show) |
+| 0:45 | Attacker | Terminal: click **Latest sign-up** (fills the judge's CNIC), device = FSD-BVS-0019, press **Silicone thumb** (press the prop on the laptop for show) |
 | 0:50 | - | Console map flies to Karachi ↔ Faisalabad, red line + "Impossible travel" banner |
 | 0:55 | Judge | Phone goes full-screen red. Judge taps **NOT ME: BLOCK** → phone asks for their unlock → signed |
 | 1:05 | - | Terminal flips to **BLOCKED BY OWNER**; agent starts in the console |
