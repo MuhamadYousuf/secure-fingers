@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thumb Ledger: Investigator Console</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  #map, #graph { height: 100%; }
+  @keyframes flash { 0%{background:#fee2e2} 100%{background:white} }
+  .flash { animation: flash 2s; }
+  .cursor::after { content:'▋'; animation: blink 1s infinite; } @keyframes blink { 50%{opacity:0} }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-900 h-screen flex flex-col">
+<header class="bg-slate-900 text-white px-5 py-3 flex items-center gap-6">
+  <div class="flex items-center gap-2">
+    <div class="w-8 h-8 rounded-lg bg-emerald-600 grid place-items-center font-bold">TL</div>
+    <div><div class="font-bold leading-tight">Thumb Ledger</div><div class="text-[11px] text-slate-400">Investigator Console · PTA / Telco / Bank fraud desk</div></div>
+  </div>
+  <div class="flex gap-6 text-sm ml-4">
+    <div><div class="text-slate-400 text-[11px]">Verifications</div><div id="s_events" class="font-bold">-</div></div>
+    <div><div class="text-slate-400 text-[11px]">Citizens protected</div><div id="s_reg" class="font-bold">-</div></div>
+    <div><div class="text-slate-400 text-[11px]">SIMs blocked</div><div id="s_blk" class="font-bold text-red-400">0</div></div>
+  </div>
+  <div class="ml-auto flex items-center gap-3">
+    <a href="/terminal/" target="_blank" class="text-xs text-slate-300 underline">Terminal</a>
+    <button id="reset" class="text-xs text-slate-400 underline">Reset demo</button>
+    <div class="bg-white p-1 rounded" title="Scan to protect your identity"><div id="qr"></div></div>
+  </div>
+</header>
+
+<main class="flex-1 grid grid-cols-12 gap-3 p-3 min-h-0">
+  <section class="col-span-7 bg-white rounded-xl overflow-hidden relative min-h-0">
+    <div id="map"></div>
+    <div id="banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[500] bg-red-600 text-white px-4 py-2 rounded-lg font-semibold shadow-lg"></div>
+  </section>
+  <section class="col-span-5 flex flex-col gap-3 min-h-0">
+    <div class="bg-white rounded-xl p-3 flex-1 min-h-0 flex flex-col">
+      <div class="flex items-center justify-between mb-2"><h2 class="font-semibold">Live verifications</h2><span class="text-xs text-slate-400">Fraud Radar</span></div>
+      <div id="feed" class="space-y-2 overflow-auto flex-1"></div>
+    </div>
+    <div class="bg-white rounded-xl p-3 flex-1 min-h-0 flex flex-col">
+      <div class="flex items-center justify-between mb-2"><h2 class="font-semibold">Investigator Agent <span class="text-xs text-slate-400">Gemini + ADK</span></h2>
+        <span id="casehdr" class="text-xs text-slate-400">idle</span></div>
+      <div id="agent" class="text-sm space-y-1 overflow-auto flex-1 font-mono text-[12px]"><div class="text-slate-400">Waiting for a citizen to tap "Not me"...</div></div>
+    </div>
+  </section>
+</main>
+
+<!-- gang graph overlay -->
+<div id="gwrap" class="hidden fixed inset-0 bg-slate-950/90 z-[1000] flex flex-col p-6">
+  <div class="flex items-center justify-between text-white mb-3">
+    <div><div class="text-xs text-red-400 tracking-widest">CASE OPENED</div><div id="gtitle" class="text-2xl font-bold"></div></div>
+    <button id="gclose" class="px-3 py-1 rounded bg-white/10 text-sm">Close</button>
+  </div>
+  <div class="flex-1 grid grid-cols-12 gap-4 min-h-0">
+    <div class="col-span-8 bg-slate-900 rounded-xl"><div id="graph"></div></div>
+    <div class="col-span-4 bg-white rounded-xl p-4 overflow-auto text-sm" id="casefile"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let meta, map, layers = {}, lineLayer = null;
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+  const j = await r.json(); if (!r.ok) throw new Error(j.detail || r.statusText); return j;
+}
+function riskColor(s){ return s >= 70 ? '#dc2626' : s >= 30 ? '#f59e0b' : '#10b981'; }
+const LABEL = {ALLOW:'Allowed', ALLOW_FLAGGED:'Flagged', PENDING_OWNER:'Waiting for owner', HOLD:'Held', APPROVED_BY_OWNER:'Owner approved', BLOCKED_BY_OWNER:'Owner: NOT ME'};
+
+async function init() {
+  meta = await api('/api/meta');
+  new QRCode($('qr'), {text: location.origin + '/app/', width: 72, height: 72});
+  map = L.map('map', {zoomControl:false}).setView([29.5, 69.5], 5.5);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {attribution:'© OpenStreetMap, © CARTO'}).addTo(map);
+  meta.devices.forEach(d => {
+    const gang = d.device_id === meta.gang_device;
+    layers[d.device_id] = L.circleMarker(d.latlng, {radius: gang ? 9 : 5, color: gang ? '#991b1b' : '#334155', fillColor: gang ? '#ef4444' : '#64748b', fillOpacity:.8, weight:1})
+      .bindTooltip(`${d.device_id}<br>${d.franchise_name}`).addTo(map);
+  });
+  const snap = await api('/api/console/snapshot');
+  stats(snap.counts);
+  snap.flagged.slice(0, 12).reverse().forEach(e => addFeed(e, false));
+  listen();
+}
+function stats(c){ $('s_events').textContent = c.events.toLocaleString(); $('s_reg').textContent = c.registered; $('s_blk').textContent = c.sims_blocked; }
+
+function addFeed(e, live=true) {
+  const id = 'f_' + e.event_id; let el = $(id);
+  const html = `<div class="flex justify-between gap-2">
+      <div><div class="font-semibold text-sm">${e.cnic} <span class="text-xs text-slate-400">${e.purpose} · ${e.city}</span></div>
+      <div class="text-[11px] text-slate-500">${new Date(e.ts).toLocaleString()} · ${e.device_id}${e.signed ? ' · <b class="text-emerald-700">signed</b>' : ''}</div>
+      ${e.reasons && live ? `<ul class="text-[11px] text-slate-600 list-disc pl-4 mt-1">${e.reasons.map(r=>`<li>${r}</li>`).join('')}</ul>` : ''}</div>
+      <div class="text-right shrink-0"><div class="text-lg font-bold" style="color:${riskColor(e.risk_score||0)}">${e.risk_score ?? '-'}</div>
+      <div class="text-[10px] text-slate-500">${LABEL[e.decision] || e.decision || ''}</div></div></div>`;
+  if (!el) { el = document.createElement('div'); el.id = id; el.className = 'border rounded-lg p-2 ' + (live ? 'flash border-red-200' : ''); $('feed').prepend(el); }
+  el.innerHTML = html;
+}
+function travelLine(alert) {
+  if (lineLayer) map.removeLayer(lineLayer);
+  const a = alert.owner_latlng, b = alert.device.latlng;
+  lineLayer = L.layerGroup([
+    L.polyline([a, b], {color:'#dc2626', weight:4, dashArray:'8 8'}),
+    L.circleMarker(a, {radius:9, color:'#047857', fillColor:'#10b981', fillOpacity:1}).bindTooltip('Owner\'s phone', {permanent:true, direction:'left'}),
+    L.circleMarker(b, {radius:11, color:'#7f1d1d', fillColor:'#ef4444', fillOpacity:1}).bindTooltip(`Thumb used here · ${alert.distance_km} km`, {permanent:true, direction:'right'})
+  ]).addTo(map);
+  map.flyToBounds(L.latLngBounds([a, b]).pad(0.6), {duration: 1.2});
+  $('banner').textContent = `Impossible travel: ${alert.distance_km} km between owner's phone and the scanner`;
+  $('banner').classList.remove('hidden');
+}
+
+function agentLine(t, cls='') { $('agent').insertAdjacentHTML('beforeend', `<div class="${cls}">${t}</div>`); $('agent').scrollTop = 1e9; }
+
+function listen() {
+  const es = new EventSource('/api/stream?channel=console');
+  es.onmessage = m => { const d = JSON.parse(m.data);
+    if (d.type === 'event') { addFeed(d.event); }
+    if (d.type === 'alert') travelLine(d.alert);
+    if (d.type === 'registered') { $('s_reg').textContent = (+$('s_reg').textContent || 0) + 1; }
+    if (d.type === 'decision') { addFeed(d.event);
+      if (d.event.decision === 'BLOCKED_BY_OWNER') { $('banner').textContent = 'Owner said NOT ME. Launching investigation...';
+        $('agent').innerHTML = ''; $('casehdr').textContent = 'investigating'; } }
+    if (d.type === 'agent_step') agentLine(d.text, d.cls || '');
+    if (d.type === 'case') showCase(d.case);
+    if (d.type === 'stats') stats(d.counts);
+    if (d.type === 'reset') location.reload();
+  };
+  es.onerror = () => { es.close(); setTimeout(listen, 2000); };
+}
+
+function showCase(c) {
+  $('casehdr').textContent = c.case_id;
+  $('gtitle').textContent = `${c.device_id}: ${c.sims.length} SIMs on ${c.victims.length} stolen identities`;
+  $('gwrap').classList.remove('hidden');
+  // device in the centre, victims on 3 rings, "you" highlighted on the inner ring; all burst out from the centre
+  const els = [{group:'nodes', data:{id:'dev', label:c.device_id + '\n' + c.franchise, kind:'dev'}, position:{x:0, y:0}}];
+  const targets = {};
+  const others = c.victims.filter(v => v.cnic !== c.trigger_cnic);
+  els.push({group:'nodes', data:{id:'me', kind:'me'}, position:{x:0, y:0}}); targets.me = {x: 0, y: -120};
+  els.push({group:'edges', data:{id:'eme', source:'dev', target:'me', kind:'me'}});
+  others.forEach((v, i) => {
+    const ring = i % 3, r = 190 + ring * 75, a = (i / others.length) * 2 * Math.PI + ring * 0.07;
+    els.push({group:'nodes', data:{id:'v'+i, kind:'vic'}, position:{x:0, y:0}});
+    els.push({group:'edges', data:{id:'e'+i, source:'dev', target:'v'+i}});
+    targets['v'+i] = {x: r * Math.cos(a), y: r * Math.sin(a)};
+  });
+  const cy = cytoscape({container: $('graph'), elements: els, userZoomingEnabled:false, style: [
+    {selector:'node', style:{'background-color':'#f87171', width:9, height:9}},
+    {selector:'node[kind="dev"]', style:{'background-color':'#dc2626', width:70, height:70, label:'data(label)', 'text-wrap':'wrap', 'text-max-width':120,
+      color:'white', 'font-size':9, 'text-valign':'center', 'border-width':4, 'border-color':'#fecaca'}},
+    {selector:'node[kind="me"]', style:{'background-color':'#10b981', width:28, height:28, label:'YOU said NOT ME', color:'#6ee7b7', 'font-size':12, 'font-weight':'bold', 'text-valign':'top', 'text-margin-y':-6}},
+    {selector:'edge', style:{width:1, 'line-color':'#ef4444', opacity:.35}},
+    {selector:'edge[kind="me"]', style:{width:3, 'line-color':'#10b981', opacity:1}}]});
+  cy.zoom(1); cy.center(cy.$('#dev'));
+  cy.fit(undefined, 30);
+  cy.nodes().forEach(n => { if (targets[n.id()]) n.animate({position: targets[n.id()]}, {duration: 1400 + Math.random()*900, easing:'ease-out-cubic'}); });
+  setTimeout(() => cy.animate({fit:{eles: cy.elements(), padding: 30}}, {duration: 600}), 2400);
+  $('casefile').innerHTML = `<div class="text-xs text-slate-500">Case file · ${c.case_id}</div>
+    <h3 class="font-bold text-lg mb-2">${c.headline || ''}</h3>
+    <div class="grid grid-cols-3 gap-2 mb-3 text-center">
+      <div class="bg-red-50 rounded p-2"><div class="text-xl font-bold text-red-700">${c.sims.length}</div><div class="text-[10px]">SIMs blocked</div></div>
+      <div class="bg-red-50 rounded p-2"><div class="text-xl font-bold text-red-700">${c.victims.length}</div><div class="text-[10px]">victims alerted</div></div>
+      <div class="bg-red-50 rounded p-2"><div class="text-xl font-bold text-red-700">${c.night_pct}%</div><div class="text-[10px]">at night</div></div></div>
+    <div class="whitespace-pre-wrap text-[13px] leading-relaxed">${c.summary || ''}</div>`;
+}
+$('gclose').onclick = () => $('gwrap').classList.add('hidden');
+$('reset').onclick = () => api('/api/reset', {});
+init();
+</script>
+</body>
+</html>

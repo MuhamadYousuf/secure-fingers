@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BVS Franchise Terminal</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .lcd { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  @keyframes scan { 0%{top:0} 100%{top:calc(100% - 4px)} }
+  .scanline { position:absolute; left:0; right:0; height:4px; background:#22c55e; box-shadow:0 0 12px #22c55e; animation: scan .7s linear infinite alternate; }
+</style>
+</head>
+<body class="bg-zinc-900 text-zinc-100 min-h-screen p-6">
+<div class="max-w-3xl mx-auto">
+  <div class="flex items-center justify-between mb-4">
+    <div>
+      <div class="text-xs text-zinc-400 tracking-widest">BIOMETRIC VERIFICATION SYSTEM</div>
+      <div class="text-2xl font-bold">Franchise Terminal <span class="text-zinc-500 text-base">(attack simulator)</span></div>
+    </div>
+    <span class="text-xs px-2 py-1 rounded bg-zinc-800 text-zinc-400">Connected to NADRA (simulated)</span>
+  </div>
+
+  <div class="grid md:grid-cols-2 gap-5">
+    <div class="bg-zinc-800 rounded-2xl p-5 space-y-3">
+      <label class="text-xs text-zinc-400">Device / franchise</label>
+      <select id="device" class="w-full bg-zinc-900 rounded-lg px-3 py-2"></select>
+      <label class="text-xs text-zinc-400">Customer CNIC</label>
+      <div class="flex gap-2">
+        <input id="cnic" class="flex-1 bg-zinc-900 rounded-lg px-3 py-2 lcd" placeholder="42101-xxxxxxx-x">
+        <button id="latest" class="px-3 rounded-lg bg-zinc-700 text-xs">Latest registered</button>
+      </div>
+      <label class="text-xs text-zinc-400">Purpose</label>
+      <select id="purpose" class="w-full bg-zinc-900 rounded-lg px-3 py-2">
+        <option value="SIM">New SIM activation</option><option value="bank">Bank account</option><option value="wallet">Mobile wallet</option>
+      </select>
+      <div class="grid grid-cols-2 gap-3 pt-2">
+        <button id="genuine" class="py-3 rounded-xl bg-emerald-600 font-semibold">Genuine thumb</button>
+        <button id="silicone" class="py-3 rounded-xl bg-red-600 font-semibold">Silicone thumb</button>
+      </div>
+      <button id="keyrep" class="w-full py-2 rounded-xl bg-zinc-700 text-sm">Act 2: "I lost my phone", replace key</button>
+    </div>
+
+    <div class="bg-black rounded-2xl p-5 relative overflow-hidden min-h-[320px]">
+      <div id="scanner" class="hidden absolute inset-0"><div class="scanline"></div></div>
+      <div id="screen" class="lcd text-green-400 text-sm space-y-2">READY. Place thumb on scanner.</div>
+      <div id="verdict" class="absolute bottom-0 left-0 right-0 p-5 text-center text-3xl font-extrabold hidden"></div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let meta, current = null;
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+  const j = await r.json(); if (!r.ok) throw new Error(j.detail || r.statusText); return j;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function line(t, cls='') { $('screen').insertAdjacentHTML('beforeend', `<div class="${cls}">&gt; ${t}</div>`); }
+function verdict(t, bg) { const v = $('verdict'); v.textContent = t; v.className = `absolute bottom-0 left-0 right-0 p-5 text-center text-3xl font-extrabold ${bg}`; }
+
+async function init() {
+  meta = await api('/api/meta');
+  $('device').innerHTML = meta.devices.map(d => `<option value="${d.device_id}">${d.device_id} · ${d.franchise_name} (${d.city})</option>`).join('');
+  if (meta.last_registered) $('cnic').value = meta.last_registered;
+}
+$('latest').onclick = async () => { const m = await api('/api/meta'); if (m.last_registered) $('cnic').value = m.last_registered; };
+
+async function run(mode, path='/api/verify-event') {
+  $('screen').innerHTML = ''; $('verdict').className = 'hidden';
+  $('scanner').classList.remove('hidden');
+  line(mode === 'silicone' ? 'Thumb detected (silicone cast)' : 'Thumb detected'); await sleep(900);
+  $('scanner').classList.add('hidden');
+  line('Sending template to NADRA...'); await sleep(600);
+  let ev;
+  try { ev = await api(path, {cnic: $('cnic').value.trim(), device_id: $('device').value, purpose: $('purpose').value, mode}); }
+  catch (e) { line('ERROR: ' + e.message, 'text-red-400'); return; }
+  current = ev.event_id;
+  line(`NADRA: MATCH (score ${ev.match_score})`, 'text-green-300');
+  await sleep(500);
+  line(`Thumb Ledger Fraud Radar: risk ${ev.risk_score}/100`, ev.risk_score >= 30 ? 'text-amber-300' : '');
+  ev.reasons.forEach(r => line(r, 'text-amber-200 text-xs'));
+  if (ev.decision === 'PENDING_OWNER') { line('Waiting for the CNIC owner\'s approval on their phone...', 'text-amber-300'); verdict('PENDING OWNER APPROVAL', 'bg-amber-500 text-black'); }
+  else if (ev.decision === 'ALLOW') verdict('APPROVED', 'bg-emerald-600');
+  else verdict(ev.decision.replace('_', ' '), 'bg-red-700');
+}
+$('genuine').onclick = () => run('genuine');
+$('silicone').onclick = () => run('silicone');
+$('keyrep').onclick = () => run('silicone', '/api/key-replace/request');
+
+const es = new EventSource('/api/stream?channel=console');
+es.onmessage = m => { const d = JSON.parse(m.data);
+  if (d.type === 'decision' && d.event.event_id === current) {
+    const blocked = d.event.decision === 'BLOCKED_BY_OWNER';
+    line(blocked ? 'OWNER SAID: NOT ME' : 'Owner approved', blocked ? 'text-red-400' : 'text-green-300');
+    line(d.alert.signed ? 'Decision signed by owner\'s phone (passkey verified)' : 'Decision unsigned (fallback mode)');
+    verdict(blocked ? 'BLOCKED BY OWNER' : 'APPROVED BY OWNER', blocked ? 'bg-red-700' : 'bg-emerald-600');
+  }
+};
+init();
+</script>
+</body>
+</html>

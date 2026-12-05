@@ -1,0 +1,9 @@
+{
+  "name": "Thumb Ledger",
+  "short_name": "Thumb Ledger",
+  "start_url": "/app/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0B6E3A",
+  "icons": []
+}
