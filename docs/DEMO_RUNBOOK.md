@@ -1,7 +1,11 @@
 # Thumb Ledger: Demo Runbook
 
 Live URL: https://thumb-ledger-842397222016.asia-south1.run.app
-- Console (projector): `/console/`  ·  Terminal (attacker laptop): `/terminal/`  ·  Citizen app (phones): `/app/`
+- Console (projector): `/console/?key=OPERATOR_KEY`
+- Terminal (attacker laptop): `/terminal/?key=OPERATOR_KEY`
+- Citizen app (phones, public): `/app/`
+
+The operator key (`ADMIN_TOKEN` on Cloud Run) locks the console, terminal, reset and the live feed, so nobody in the hall can wipe the demo or spam alerts. Open each operator URL once; the key is remembered in that browser and removed from the address bar.
 
 ## 10 minutes before
 1. Open `/console/` on the projector laptop, `/terminal/` on the attacker laptop.
@@ -14,13 +18,14 @@ Live URL: https://thumb-ledger-842397222016.asia-south1.run.app
 | Time | Who | Action |
 |---|---|---|
 | 0:00 | Presenter | Hold up the fake thumb: "FIA caught one gang with 6,000 of these..." |
-| 0:20 | Presenter | Click the small QR on the console → big QR. Judge scans, taps **Create my identity passkey**, unlocks with their phone's fingerprint/PIN |
+| 0:20 | Presenter | Click the small QR on the console → big QR. Judge scans, taps **Use a demo identity** (it already has a rogue 4 am Faisalabad SIM in the SIMs tab), Continue, face check, **Create identity key**, unlocks with their phone |
 | 0:45 | Attacker | Terminal: click **Latest registered** (fills the judge's CNIC), device = FSD-BVS-0019, press **Silicone thumb** (press the prop on the laptop for show) |
 | 0:50 | - | Console map flies to Karachi ↔ Faisalabad, red line + "Impossible travel" banner |
 | 0:55 | Judge | Phone goes full-screen red. Judge taps **NOT ME: BLOCK** → phone asks for their unlock → signed |
 | 1:05 | - | Terminal flips to **BLOCKED BY OWNER**; agent starts in the console |
 | 1:15 | - | Case overlay: gang graph bursts, 312 SIMs blocked, case file |
-| 1:35 | Attacker | Close the overlay, press **Act 2: "I lost my phone", replace key** → judge's phone alerts again → judge blocks |
+| 1:35 | Attacker | Close the overlay, press **Try to steal the identity key** → judge's phone alerts again → judge blocks. (Pressing Scan again now shows HELD: the device is suspended) |
+| 1:45 | Judge (optional) | SIMs tab → **Not mine, block this SIM** on the old 4 am SIM; or flip **Freeze my identity** and re-scan to show REFUSED: FROZEN |
 | 1:50 | Presenter | "One tap from one citizen exposed a whole gang. Aap ka angootha, aap ki ijazat." |
 
 ## If something breaks
@@ -31,6 +36,14 @@ Live URL: https://thumb-ledger-842397222016.asia-south1.run.app
 | Gemini slow/busy | Fine: the agent tries other Gemini models, then the offline investigator finishes the same steps |
 | Wi-Fi dies | Phone hotspot for laptops; the URL is public HTTPS |
 | Everything dies | Play the backup screen recording |
+
+## Features to mention
+- Owner alert with a countdown: no answer in 90 s means it is **blocked** (silence is never consent).
+- Freeze my identity (like a credit freeze): every verification is refused until unfrozen.
+- SIMs in your name: block a SIM that isn't yours, which triggers the same investigation.
+- Full Urdu mode (Nastaliq, right-to-left).
+- Device watchlist on the console: the gang device stands out before anyone reports it (9 districts, 91% at night).
+- 52 automated tests: functional, edge cases and attacks (`backend/test_app.py`).
 
 ## Honest answers (Q&A)
 - **Data:** synthetic, modelled on the FIA Faisalabad 2021 case; CNICs are fake test numbers.

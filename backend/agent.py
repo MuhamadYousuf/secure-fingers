@@ -178,6 +178,21 @@ async def _run_adk(ev, model):
 
 
 async def investigate(ev):
+    """One investigation per device at a time; a device already under a case is not re-investigated."""
+    busy = S.setdefault("investigating", set())
+    d = ev["device_id"]
+    if d in busy or any(c["device_id"] == d for c in S["cases"].values()):
+        say("Device %s is already under investigation; linking this report to the open case." % d, "text-slate-400")
+        return
+    busy.add(d)
+    BROADCAST({"type": "investigation", "device_id": d, "event": ev})
+    try:
+        await _investigate(ev)
+    finally:
+        busy.discard(d)
+
+
+async def _investigate(ev):
     try:
         if not (os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")):
             raise RuntimeError("no API key")
@@ -213,8 +228,14 @@ def register(app, state, broadcast):
             return {"error": str(ex)[:200]}
         return {"configured": FALLBACK_MODELS, "available": names}
 
+    from fastapi import HTTPException, Request
+    from main import require_admin
+
     @app.post("/api/investigate/{event_id}")
-    async def run(event_id: str):
-        ev = next(e for e in reversed(S["events"]) if e["event_id"] == event_id)
+    async def run(event_id: str, request: Request):
+        require_admin(request)
+        ev = next((e for e in reversed(S["events"]) if e["event_id"] == event_id), None)
+        if not ev:
+            raise HTTPException(404, "Unknown event")
         asyncio.create_task(investigate(ev))
         return {"ok": True}

@@ -3,188 +3,302 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Thumb Ledger: Investigator Console</title>
-<script src="https://cdn.tailwindcss.com"></script>
+<title>Thumb Ledger · Fraud Operations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
-  #map, #graph { height: 100%; }
-  @keyframes flash { 0%{background:#fee2e2} 100%{background:white} }
-  .flash { animation: flash 2s; }
-  .cursor::after { content:'▋'; animation: blink 1s infinite; } @keyframes blink { 50%{opacity:0} }
+:root{--bg:#0A1A15;--panel:#0F241D;--panel2:#132D25;--line:#1E3D33;--txt:#E3EEE9;--muted:#8AA399;--signal:#2BD47D;--alarm:#FF4D3D;--amber:#F2B233;--blue:#6CB8FF}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:'Instrument Sans',system-ui,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}
+.mono{font-family:'JetBrains Mono',monospace}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+.app{height:100vh;display:grid;grid-template-rows:auto 1fr;}
+header{display:flex;align-items:center;gap:28px;padding:12px 20px;border-bottom:1px solid var(--line);background:#081510}
+.brand{display:flex;align-items:center;gap:10px}
+.mark{width:34px;height:34px;border-radius:9px;background:#103B2D;display:grid;place-items:center}
+.brand b{font-size:16px;display:block}.brand span{font-size:12px;color:var(--muted)}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--signal);margin-left:6px}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--signal);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+.kpis{display:flex;gap:30px}
+.kpi b{font-size:22px;font-weight:700;display:block;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--muted)}
+.kpi.red b{color:var(--alarm)}.kpi.grn b{color:var(--signal)}
+.hact{margin-left:auto;display:flex;gap:8px;align-items:center}
+.hbtn{height:34px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.hbtn:hover{color:var(--txt);border-color:#2E5a4b}
+.qrbtn{background:#fff;padding:3px;border-radius:6px;line-height:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:12px;padding:12px;min-height:0}
+.left{display:grid;grid-template-rows:minmax(340px,1fr) auto;gap:12px;min-height:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.ph{display:flex;align-items:baseline;justify-content:space-between;padding:12px 14px 8px}
+.ph h2{font-size:14px;font-weight:700}.ph small{font-size:12px;color:var(--muted)}
+.mapwrap{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0;background:#0b1a15}
+.leaflet-container{background:#0b1a15;font-family:inherit}
+.darktiles{filter:invert(1) hue-rotate(180deg) brightness(.85) saturate(.4) sepia(.25) hue-rotate(95deg)}
+.leaflet-tooltip{background:#081510;color:var(--txt);border:1px solid var(--line);font-size:12px;box-shadow:none}
+.leaflet-tooltip:before{display:none}
+.banner{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:500;background:var(--alarm);color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;box-shadow:0 10px 30px rgba(255,77,61,.35);white-space:nowrap}
+.legend{position:absolute;left:14px;bottom:14px;z-index:500;background:rgba(8,21,16,.9);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--muted);display:grid;gap:5px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;color:var(--muted);text-align:left;font-weight:500;padding:6px 14px;border-bottom:1px solid var(--line)}
+td{padding:8px 14px;border-bottom:1px solid #16332a;font-size:13px;font-variant-numeric:tabular-nums}
+tr:last-child td{border:0}
+.bar{height:6px;border-radius:3px;background:#1c3a30;width:90px;overflow:hidden}.bar i{display:block;height:100%}
+.tagx{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.t-r{background:rgba(255,77,61,.15);color:#FF8A7E}.t-a{background:rgba(242,178,51,.15);color:#F6C863}.t-g{background:rgba(43,212,125,.13);color:#6BE6A5}.t-n{background:#1a342b;color:var(--muted)}
+.right{display:grid;grid-template-rows:1.1fr 1fr;gap:12px;min-height:0}
+#feed{overflow:auto;flex:1;padding:0 8px 8px}
+.ev{display:grid;grid-template-columns:44px 1fr auto;gap:10px;padding:10px 6px;border-bottom:1px solid #16332a;align-items:start}
+.ev.new{animation:flash 2.5s}
+@keyframes flash{0%{background:rgba(255,77,61,.22)}100%{background:transparent}}
+.score{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.ev .who{font-weight:600}.ev .meta{font-size:12px;color:var(--muted);margin-top:2px}
+.ev ul{margin:6px 0 0 14px;font-size:12px;color:#B7CCC3}.ev li{margin:2px 0}
+#agent{overflow:auto;flex:1;padding:4px 14px 14px;font-size:13px;line-height:1.55}
+#agent .step{padding:5px 0;border-bottom:1px dashed #1a382e}
+#agent .tool{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--blue)}
+#agent .out{font-family:'JetBrains Mono',monospace;font-size:12px;color:#FF9F94}
+#agent .sum{color:var(--txt);white-space:pre-wrap;background:var(--panel2);border-radius:8px;padding:10px;margin-top:6px}
+#agent .warn{color:var(--amber)}#agent .dim{color:var(--muted)}
+.idle{color:var(--muted);padding:20px 0}
+.status{font-size:12px;color:var(--muted)}
+.status.on{color:var(--amber)}
+.overlay{position:fixed;inset:0;z-index:1000;background:rgba(4,12,9,.93);display:flex;flex-direction:column;padding:22px}
+.ovh{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.ovh .k{font-size:13px;color:#FF8A7E;font-weight:600}.ovh h1{font-size:24px;font-weight:700}
+.ovgrid{flex:1;display:grid;grid-template-columns:1fr 420px;gap:14px;min-height:0}
+#graph{background:#07130f;border:1px solid var(--line);border-radius:12px}
+.casefile{background:#F4F7F5;color:#10211B;border-radius:12px;padding:20px;overflow:auto}
+.casefile h3{font-size:19px;margin:4px 0 14px}
+.cstats{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #D9E1DC;border-radius:10px;margin-bottom:14px}
+.cstats div{padding:10px;text-align:center}.cstats div+div{border-left:1px solid #D9E1DC}
+.cstats b{font-size:22px;color:#B42318;display:block}.cstats span{font-size:12px;color:#5E6E67}
+.casefile .sum{white-space:pre-wrap;font-size:14px;line-height:1.6}
+.casefile .vlist{margin-top:14px;font-size:12px;color:#5E6E67;max-height:160px;overflow:auto;columns:2}
+.pbtn{height:38px;padding:0 14px;border-radius:9px;font-weight:700;font-size:13px}
+.pbtn.w{background:#fff;color:#10211B}.pbtn.o{border:1px solid #3a5a4f;color:var(--txt)}
+.qrov{position:fixed;inset:0;z-index:1100;background:#06120E;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.qrov h1{font-size:44px;font-weight:700;letter-spacing:-.02em;margin-bottom:8px}
+.qrov p{color:var(--muted);font-size:18px;margin-bottom:28px}
+.qrov .box{background:#fff;padding:22px;border-radius:20px}
+.keyov{position:fixed;inset:0;z-index:1200;background:rgba(4,12,9,.96);display:grid;place-items:center}
+.keyov form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px;width:360px}
+.keyov input{width:100%;height:44px;margin:14px 0;border-radius:9px;border:1px solid var(--line);background:#081510;color:var(--txt);padding:0 12px;font:inherit}
+.hidden{display:none!important}
+@media (max-width:1100px){.app{height:auto}.grid{grid-template-columns:1fr}.right{grid-template-rows:420px 420px}.kpis{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
-<body class="bg-slate-100 text-slate-900 h-screen flex flex-col">
-<header class="bg-slate-900 text-white px-5 py-3 flex items-center gap-6">
-  <div class="flex items-center gap-2">
-    <div class="w-8 h-8 rounded-lg bg-emerald-600 grid place-items-center font-bold">TL</div>
-    <div><div class="font-bold leading-tight">Thumb Ledger</div><div class="text-[11px] text-slate-400">Investigator Console · PTA / Telco / Bank fraud desk</div></div>
+<body>
+<div class="app">
+<header>
+  <div class="brand"><div class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7FE0A8" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a8 8 0 0 0-8 8v2"/><path d="M20 11a8 8 0 0 0-3-6.2"/><path d="M8 20c1-2 1.5-4 1.5-6.5a2.5 2.5 0 0 1 5 0c0 3-.5 5.5-1.5 7.5"/><path d="M12 13.5c0 3.5-.8 6-2 8"/><path d="M17.5 14c0 2.5-.4 4.5-1.2 6.3"/></svg></div>
+    <div><b>Thumb Ledger <span class="live"><i></i>Live</span></b><span>Biometric fraud operations, telecom and banking</span></div></div>
+  <div class="kpis">
+    <div class="kpi"><b id="kEv">–</b><span>Verifications</span></div>
+    <div class="kpi grn"><b id="kReg">–</b><span>Citizens protected</span></div>
+    <div class="kpi"><b id="kHeld">0</b><span>Stopped by owners</span></div>
+    <div class="kpi red"><b id="kBlk">0</b><span>SIMs blocked</span></div>
+    <div class="kpi red"><b id="kCases">0</b><span>Open cases</span></div>
   </div>
-  <div class="flex gap-6 text-sm ml-4">
-    <div><div class="text-slate-400 text-[11px]">Verifications</div><div id="s_events" class="font-bold">-</div></div>
-    <div><div class="text-slate-400 text-[11px]">Citizens protected</div><div id="s_reg" class="font-bold">-</div></div>
-    <div><div class="text-slate-400 text-[11px]">SIMs blocked</div><div id="s_blk" class="font-bold text-red-400">0</div></div>
-  </div>
-  <div class="ml-auto flex items-center gap-3">
-    <a href="/terminal/" target="_blank" class="text-xs text-slate-300 underline">Terminal</a>
-    <button id="reset" class="text-xs text-slate-400 underline">Reset demo</button>
-    <button id="qrbtn" class="bg-white p-1 rounded" title="Show big QR for judges"><div id="qr"></div></button>
+  <div class="hact">
+    <a class="hbtn" id="termLink" href="/terminal/" target="_blank">BVS terminal</a>
+    <button class="hbtn" id="reset">Reset demo</button>
+    <button class="qrbtn" id="qrbtn" title="Show sign-up QR"><div id="qr"></div></button>
   </div>
 </header>
 
-<main class="flex-1 grid grid-cols-12 gap-3 p-3 min-h-0">
-  <section class="col-span-7 bg-white rounded-xl overflow-hidden relative min-h-0">
-    <div id="map"></div>
-    <div id="banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[500] bg-red-600 text-white px-4 py-2 rounded-lg font-semibold shadow-lg"></div>
-  </section>
-  <section class="col-span-5 flex flex-col gap-3 min-h-0">
-    <div class="bg-white rounded-xl p-3 flex-1 min-h-0 flex flex-col">
-      <div class="flex items-center justify-between mb-2"><h2 class="font-semibold">Live verifications</h2><span class="text-xs text-slate-400">Fraud Radar</span></div>
-      <div id="feed" class="space-y-2 overflow-auto flex-1"></div>
-    </div>
-    <div class="bg-white rounded-xl p-3 flex-1 min-h-0 flex flex-col">
-      <div class="flex items-center justify-between mb-2"><h2 class="font-semibold">Investigator Agent <span class="text-xs text-slate-400">Gemini + ADK</span></h2>
-        <span id="casehdr" class="text-xs text-slate-400">idle</span></div>
-      <div id="agent" class="text-sm space-y-1 overflow-auto flex-1 font-mono text-[12px]"><div class="text-slate-400">Waiting for a citizen to tap "Not me"...</div></div>
-    </div>
-  </section>
-</main>
-
-<!-- big QR for judges -->
-<div id="qrwrap" class="hidden fixed inset-0 bg-slate-950/95 z-[1100] flex flex-col items-center justify-center text-white" onclick="this.classList.add('hidden')">
-  <div class="text-sm tracking-widest text-emerald-400 mb-2">SCAN WITH YOUR PHONE</div>
-  <div class="text-4xl font-extrabold mb-6">Protect your identity in 20 seconds</div>
-  <div class="bg-white p-5 rounded-2xl"><div id="qrbig"></div></div>
-  <div class="mt-5 font-mono text-slate-300" id="qrurl"></div>
-  <div class="mt-2 text-xs text-slate-500">click anywhere to close</div>
-</div>
-
-<!-- gang graph overlay -->
-<div id="gwrap" class="hidden fixed inset-0 bg-slate-950/90 z-[1000] flex flex-col p-6">
-  <div class="flex items-center justify-between text-white mb-3">
-    <div><div class="text-xs text-red-400 tracking-widest">CASE OPENED</div><div id="gtitle" class="text-2xl font-bold"></div></div>
-    <button id="gclose" class="px-3 py-1 rounded bg-white/10 text-sm">Close</button>
+<div class="grid">
+  <div class="left">
+    <section class="panel">
+      <div class="ph"><h2>Pakistan, biometric verification devices</h2><small id="mapNote">41 franchise scanners</small></div>
+      <div class="mapwrap"><div id="map"></div>
+        <div class="banner hidden" id="banner"></div>
+        <div class="legend"><div><i style="background:#56756a"></i>Franchise scanner</div><div><i style="background:var(--alarm)"></i>High-risk scanner</div><div><i style="background:var(--signal)"></i>Citizen's phone</div></div>
+      </div>
+    </section>
+    <section class="panel" style="max-height:270px">
+      <div class="ph"><h2>Device watchlist</h2><small>Ranked by how many districts' CNICs a scanner verified in 4 days. A shop serves its own neighbourhood.</small></div>
+      <div style="overflow:auto"><table><thead><tr><th>Device</th><th>Franchise</th><th>CNICs, 4 days</th><th>Districts</th><th>At night</th><th>Status</th></tr></thead><tbody id="watch"></tbody></table></div>
+    </section>
   </div>
-  <div class="flex-1 grid grid-cols-12 gap-4 min-h-0">
-    <div class="col-span-8 bg-slate-900 rounded-xl"><div id="graph"></div></div>
-    <div class="col-span-4 bg-white rounded-xl p-4 overflow-auto text-sm" id="casefile"></div>
+  <div class="right">
+    <section class="panel">
+      <div class="ph"><h2>Fraud Radar</h2><small>Every verification scored in real time</small></div>
+      <div id="feed"></div>
+    </section>
+    <section class="panel">
+      <div class="ph"><h2>Investigator agent <small style="margin-left:6px">Gemini via Agent Development Kit</small></h2><span class="status" id="agentStatus">Idle</span></div>
+      <div id="agent"><div class="idle">When a citizen taps “Not me”, the agent investigates the scanner, blocks the gang's SIMs and opens a case.</div></div>
+    </section>
   </div>
 </div>
+</div>
+
+<div class="qrov hidden" id="qrov">
+  <h1>Protect your thumbprint in 30 seconds</h1>
+  <p>Scan with your phone camera. Then watch what happens when someone uses a copy of it.</p>
+  <div class="box"><div id="qrbig"></div></div>
+  <div class="mono" style="margin-top:18px;color:var(--muted)" id="qrurl"></div>
+  <button class="hbtn" style="margin-top:22px" id="qrclose">Close</button>
+</div>
+
+<div class="overlay hidden" id="caseov">
+  <div class="ovh"><div><div class="k" id="caseId">Case opened</div><h1 id="caseTitle"></h1></div>
+    <div style="margin-left:auto;display:flex;gap:8px"><button class="pbtn w" id="casePrint">Download case file</button><button class="pbtn o" id="caseClose">Close</button></div></div>
+  <div class="ovgrid"><div id="graph"></div><div class="casefile" id="casefile"></div></div>
+</div>
+
+<div class="keyov hidden" id="keyov"><form id="keyform">
+  <h2 style="font-size:18px">Operator sign-in</h2>
+  <p style="color:var(--muted);margin-top:6px;font-size:13px">This screen shows citizens' verification data. Enter the operator key.</p>
+  <input id="keyin" type="password" autocomplete="off" placeholder="Operator key" aria-label="Operator key">
+  <button class="pbtn w" style="width:100%">Open console</button>
+</form></div>
 
 <script>
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-let meta, map, layers = {}, lineLayer = null;
-async function api(path, body) {
-  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
-  const j = await r.json(); if (!r.ok) throw new Error(j.detail || r.statusText); return j;
+// operator key: from ?key= once, then kept in this browser only
+(function(){ const u = new URL(location.href), k = u.searchParams.get('key'); if (k) { localStorage.setItem('tl_admin', k); u.searchParams.delete('key'); history.replaceState(null, '', u); } })();
+const KEY = () => localStorage.getItem('tl_admin') || '';
+async function api(path, body){
+  const r = await fetch(path, {method: body ? 'POST' : 'GET', headers:{'Content-Type':'application/json', 'X-Admin-Token': KEY()}, body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json().catch(() => ({})); if (r.status === 401) { $('keyov').classList.remove('hidden'); throw new Error('locked'); }
+  if (!r.ok) throw new Error(j.detail || r.statusText); return j;
 }
-function riskColor(s){ return s >= 70 ? '#dc2626' : s >= 30 ? '#f59e0b' : '#10b981'; }
-const LABEL = {ALLOW:'Allowed', ALLOW_FLAGGED:'Flagged', PENDING_OWNER:'Waiting for owner', HOLD:'Held', APPROVED_BY_OWNER:'Owner approved', BLOCKED_BY_OWNER:'Owner: NOT ME'};
+$('keyform').onsubmit = e => { e.preventDefault(); localStorage.setItem('tl_admin', $('keyin').value.trim()); location.reload(); };
 
-async function init() {
+let meta, map, markers = {}, routeLayer = null, held = 0;
+const riskColor = s => s > 70 ? 'var(--alarm)' : s >= 30 ? 'var(--amber)' : 'var(--signal)';
+const riskBg = s => s > 70 ? 'rgba(255,77,61,.16)' : s >= 30 ? 'rgba(242,178,51,.15)' : 'rgba(43,212,125,.12)';
+const DEC = {ALLOW:['Allowed','t-g'], ALLOW_FLAGGED:['Allowed, flagged','t-a'], PENDING_OWNER:['Asking owner','t-a'], HOLD:['Held','t-r'],
+  APPROVED_BY_OWNER:['Owner approved','t-g'], BLOCKED_BY_OWNER:['Owner: not me','t-r'], AUTO_BLOCKED:['No answer: blocked','t-r'], BLOCKED_FROZEN:['Identity frozen','t-r']};
+const PUR = {SIM:'New SIM', bank:'Bank account', wallet:'Wallet', key_change:'Key replacement'};
+const maskCnic = c => String(c).replace(/^(\d{5})-(\d{3})\d{4}-(\d)$/, '$1-$2••••-$3');
+
+async function init(){
   meta = await api('/api/meta');
-  new QRCode($('qr'), {text: location.origin + '/app/', width: 72, height: 72});
-  new QRCode($('qrbig'), {text: location.origin + '/app/', width: 340, height: 340});
-  $('qrurl').textContent = location.host + '/app/';
-  $('qrbtn').onclick = () => $('qrwrap').classList.remove('hidden');
-  map = L.map('map', {zoomControl:false}).setView([29.5, 69.5], 5.5);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {attribution:'© OpenStreetMap, © CARTO'}).addTo(map);
-  meta.devices.forEach(d => {
-    const gang = d.device_id === meta.gang_device;
-    layers[d.device_id] = L.circleMarker(d.latlng, {radius: gang ? 9 : 5, color: gang ? '#991b1b' : '#334155', fillColor: gang ? '#ef4444' : '#64748b', fillOpacity:.8, weight:1})
-      .bindTooltip(`${d.device_id}<br>${d.franchise_name}`).addTo(map);
-  });
-  const snap = await api('/api/console/snapshot');
-  stats(snap.counts);
-  snap.flagged.slice(0, 12).reverse().forEach(e => addFeed(e, false));
-  listen();
+  const appUrl = location.origin + '/app/';
+  new QRCode($('qr'), {text: appUrl, width: 46, height: 46}); new QRCode($('qrbig'), {text: appUrl, width: 360, height: 360});
+  $('qrurl').textContent = appUrl;
+  $('termLink').href = '/terminal/';
+  map = L.map('map', {zoomControl:false, attributionControl:true}).setView([29.6, 69.6], 5.6);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {attribution:'Tiles © Esri', maxZoom:16}).addTo(map);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {maxZoom:16, opacity:.7}).addTo(map);
+  meta.devices.forEach(d => { markers[d.device_id] = L.circleMarker(d.latlng, {radius:5, color:'#0A1A15', weight:1.5, fillColor:'#56756a', fillOpacity:.95})
+    .bindTooltip(`<b>${esc(d.device_id)}</b><br>${esc(d.franchise_name)}`).addTo(map); });
+  $('mapNote').textContent = meta.devices.length + ' franchise scanners';
+  await loadSnapshot(); listen();
 }
-function stats(c){ $('s_events').textContent = c.events.toLocaleString(); $('s_reg').textContent = c.registered; $('s_blk').textContent = c.sims_blocked; }
-
-function addFeed(e, live=true) {
-  const id = 'f_' + e.event_id; let el = $(id);
-  const html = `<div class="flex justify-between gap-2">
-      <div><div class="font-semibold text-sm">${esc(e.cnic)} <span class="text-xs text-slate-400">${esc(e.purpose)} · ${esc(e.city)}</span></div>
-      <div class="text-[11px] text-slate-500">${new Date(e.ts).toLocaleString()} · ${esc(e.device_id)}${e.signed ? ' · <b class="text-emerald-700">signed</b>' : ''}</div>
-      ${e.reasons && live ? `<ul class="text-[11px] text-slate-600 list-disc pl-4 mt-1">${e.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>` : ''}</div>
-      <div class="text-right shrink-0"><div class="text-lg font-bold" style="color:${riskColor(e.risk_score||0)}">${e.risk_score ?? '-'}</div>
-      <div class="text-[10px] text-slate-500">${LABEL[e.decision] || e.decision || ''}</div></div></div>`;
-  if (!el) { el = document.createElement('div'); el.id = id; el.className = 'border rounded-lg p-2 ' + (live ? 'flash border-red-200' : ''); $('feed').prepend(el); }
-  el.innerHTML = html;
+async function loadSnapshot(){
+  const s = await api('/api/console/snapshot');
+  kpis(s.counts); $('kCases').textContent = s.cases.length;
+  held = s.recent.concat(s.flagged).filter(e => ['BLOCKED_BY_OWNER','AUTO_BLOCKED','BLOCKED_FROZEN'].includes(e.decision)).length; $('kHeld').textContent = held;
+  $('feed').innerHTML = ''; s.flagged.slice(0, 14).reverse().forEach(e => addEvent(e, false));
+  renderWatch(s.watchlist);
 }
-function travelLine(alert) {
-  if (lineLayer) map.removeLayer(lineLayer);
+function kpis(c){ $('kEv').textContent = c.events.toLocaleString(); $('kReg').textContent = c.registered.toLocaleString(); $('kBlk').textContent = c.sims_blocked.toLocaleString(); }
+function renderWatch(rows){
+  $('watch').innerHTML = rows.map(r => { const hot = r.districts >= 4;
+    if (hot && markers[r.device_id]) markers[r.device_id].setStyle({radius:9, fillColor:'#FF4D3D', color:'#5c120c'});
+    return `<tr><td class="mono">${esc(r.device_id)}</td><td>${esc(r.franchise)}</td>
+      <td><div style="display:flex;align-items:center;gap:8px">${r.cnics_96h}<div class="bar"><i style="width:${Math.min(100, r.cnics_96h/3)}%;background:${hot?'var(--alarm)':'#3f6a5b'}"></i></div></div></td>
+      <td style="color:${hot?'#FF8A7E':'inherit'};font-weight:${hot?700:400}">${r.districts}</td><td>${r.night_pct}%</td>
+      <td><span class="tagx ${r.status==='suspended'?'t-r':hot?'t-a':'t-n'}">${r.status==='suspended'?'Suspended':hot?'Suspicious':'Normal'}</span></td></tr>`; }).join('');
+}
+function addEvent(e, live=true){
+  const id = 'ev_' + e.event_id; let el = $(id); const s = e.risk_score ?? 0, d = (e.decision === 'ALLOW' && s >= 30 && !e.live) ? ['Went through, unprotected','t-a'] : (DEC[e.decision] || [e.decision, 't-n']);
+  const html = `<div class="score" style="color:${riskColor(s)};background:${riskBg(s)}">${s}</div>
+    <div><div class="who">${esc(PUR[e.purpose] || e.purpose)}, ${esc(e.city)} <span class="mono" style="color:var(--muted);font-weight:400;font-size:12px">${esc(maskCnic(e.cnic))}</span></div>
+      <div class="meta"><span class="mono">${esc(e.device_id)}</span>, ${new Date(e.ts).toLocaleTimeString('en-PK',{hour:'2-digit',minute:'2-digit'})}${e.signed ? ', <b style="color:var(--signal)">signed by owner</b>' : ''}${e.reported ? ', reported by owner' : ''}</div>
+      ${live && e.reasons && e.reasons.length ? `<ul>${e.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}</div>
+    <span class="tagx ${d[1]}">${esc(d[0])}</span>`;
+  if (!el) { el = document.createElement('div'); el.id = id; $('feed').prepend(el); }
+  el.className = 'ev' + (live ? ' new' : ''); el.innerHTML = html;
+}
+function route(alert){
+  if (routeLayer) map.removeLayer(routeLayer);
   const a = alert.owner_latlng, b = alert.device.latlng;
-  lineLayer = L.layerGroup([
-    L.polyline([a, b], {color:'#dc2626', weight:4, dashArray:'8 8'}),
-    L.circleMarker(a, {radius:9, color:'#047857', fillColor:'#10b981', fillOpacity:1}).bindTooltip('Owner\'s phone', {permanent:true, direction:'left'}),
-    L.circleMarker(b, {radius:11, color:'#7f1d1d', fillColor:'#ef4444', fillOpacity:1}).bindTooltip(`Thumb used here · ${alert.distance_km} km`, {permanent:true, direction:'right'})
-  ]).addTo(map);
-  map.flyToBounds(L.latLngBounds([a, b]).pad(0.6), {duration: 1.2});
-  $('banner').textContent = `Impossible travel: ${alert.distance_km} km between owner's phone and the scanner`;
-  $('banner').classList.remove('hidden');
+  routeLayer = L.layerGroup([
+    L.polyline([a, b], {color:'#FF4D3D', weight:3, dashArray:'2 9', lineCap:'round'}),
+    L.circleMarker(a, {radius:9, color:'#0A1A15', weight:2, fillColor:'#2BD47D', fillOpacity:1}).bindTooltip("Owner's phone", {permanent:true, direction:'left'}),
+    L.circleMarker(b, {radius:12, color:'#5c120c', weight:2, fillColor:'#FF4D3D', fillOpacity:1}).bindTooltip(`Thumb scanned here, ${alert.distance_km} km away`, {permanent:true, direction:'right'})]).addTo(map);
+  map.flyToBounds(L.latLngBounds([a, b]).pad(0.7), {duration:1.2});
+  banner(`Impossible travel: the owner's phone is ${Number(alert.distance_km).toLocaleString()} km from this scanner`);
 }
-
-function agentLine(t, cls='') { const d = document.createElement('div'); d.className = cls; d.innerHTML = t; $('agent').appendChild(d); $('agent').scrollTop = 1e9; }
-
-function listen() {
-  const es = new EventSource('/api/stream?channel=console');
+function banner(t){ $('banner').textContent = t; $('banner').classList.remove('hidden'); }
+function agentStep(text, cls){
+  const box = $('agent'); if (box.querySelector('.idle')) box.innerHTML = '';
+  const c = /indigo/.test(cls) ? 'tool' : /red/.test(cls) ? 'out' : /amber/.test(cls) ? 'warn' : /slate-400/.test(cls) ? 'dim' : /slate-900/.test(cls) ? 'sum' : '';
+  const d = document.createElement('div'); d.className = 'step ' + c; d.innerHTML = text; box.appendChild(d); box.scrollTop = 1e9;
+}
+function listen(){
+  const es = new EventSource('/api/stream?channel=console&key=' + encodeURIComponent(KEY()));
   es.onmessage = m => { const d = JSON.parse(m.data);
-    if (d.type === 'event') { addFeed(d.event); }
-    if (d.type === 'alert') travelLine(d.alert);
-    if (d.type === 'registered') { $('s_reg').textContent = (+$('s_reg').textContent || 0) + 1; }
-    if (d.type === 'decision') { addFeed(d.event);
-      if (d.event.decision === 'BLOCKED_BY_OWNER') { $('banner').textContent = 'Owner said NOT ME. Launching investigation...';
-        $('agent').innerHTML = ''; $('casehdr').textContent = 'investigating'; } }
-    if (d.type === 'agent_step') agentLine(d.text, d.cls || '');
-    if (d.type === 'case') showCase(d.case);
-    if (d.type === 'stats') stats(d.counts);
-    if (d.type === 'reset') location.reload();
-  };
-  es.onerror = () => { es.close(); setTimeout(listen, 2000); };
+    if (d.type === 'event') addEvent(d.event);
+    if (d.type === 'alert') route(d.alert);
+    if (d.type === 'registered') $('kReg').textContent = (parseInt($('kReg').textContent.replace(/,/g,'')) || 0) + 1;
+    if (d.type === 'decision') { addEvent(d.event);
+      if (['BLOCKED_BY_OWNER','AUTO_BLOCKED','BLOCKED_FROZEN'].includes(d.event.decision)) $('kHeld').textContent = ++held;
+      if (d.event.decision === 'BLOCKED_BY_OWNER') banner(d.reported_sim ? 'Citizen reported a SIM that is not theirs' : 'Owner said “Not me”. Signed by their phone.');
+      if (d.event.decision === 'AUTO_BLOCKED') banner('Owner did not answer in time: blocked by default'); }
+    if (d.type === 'investigation') { $('agent').innerHTML = ''; $('agentStatus').textContent = 'Investigating ' + d.device_id; $('agentStatus').className = 'status on'; }
+    if (d.type === 'agent_step') agentStep(d.text, d.cls || '');
+    if (d.type === 'case') { $('agentStatus').textContent = d.case.case_id + ' opened'; $('agentStatus').className = 'status'; showCase(d.case); loadSnapshot(); }
+    if (d.type === 'stats') kpis(d.counts);
+    if (d.type === 'reset') location.reload(); };
+  es.onerror = () => { es.close(); setTimeout(listen, 2500); };
 }
-
-function showCase(c) {
-  $('casehdr').textContent = c.case_id;
-  $('gtitle').textContent = `${c.device_id}: ${c.sims.length} SIMs on ${c.victims.length} stolen identities`;
-  $('gwrap').classList.remove('hidden');
-  // device in the centre, victims on 3 rings, "you" highlighted on the inner ring; all burst out from the centre
-  const els = [{group:'nodes', data:{id:'dev', label:c.device_id + '\n' + c.franchise, kind:'dev'}, position:{x:0, y:0}}];
-  const targets = {};
-  const others = c.victims.filter(v => v.cnic !== c.trigger_cnic);
-  els.push({group:'nodes', data:{id:'me', kind:'me'}, position:{x:0, y:0}}); targets.me = {x: 0, y: -120};
-  els.push({group:'edges', data:{id:'eme', source:'dev', target:'me', kind:'me'}});
-  others.forEach((v, i) => {
-    const ring = i % 3, r = 190 + ring * 75, a = (i / others.length) * 2 * Math.PI + ring * 0.07;
-    els.push({group:'nodes', data:{id:'v'+i, kind:'vic'}, position:{x:0, y:0}});
-    els.push({group:'edges', data:{id:'e'+i, source:'dev', target:'v'+i}});
-    targets['v'+i] = {x: r * Math.cos(a), y: r * Math.sin(a)};
-  });
-  const cy = cytoscape({container: $('graph'), elements: els, userZoomingEnabled:false, style: [
-    {selector:'node', style:{'background-color':'#f87171', width:9, height:9}},
-    {selector:'node[kind="dev"]', style:{'background-color':'#dc2626', width:70, height:70, label:'data(label)', 'text-wrap':'wrap', 'text-max-width':120,
-      color:'white', 'font-size':9, 'text-valign':'center', 'border-width':4, 'border-color':'#fecaca'}},
-    {selector:'node[kind="me"]', style:{'background-color':'#10b981', width:28, height:28, label:'YOU said NOT ME', color:'#6ee7b7', 'font-size':12, 'font-weight':'bold', 'text-valign':'top', 'text-margin-y':-6}},
-    {selector:'edge', style:{width:1, 'line-color':'#ef4444', opacity:.35}},
-    {selector:'edge[kind="me"]', style:{width:3, 'line-color':'#10b981', opacity:1}}]});
-  cy.zoom(1); cy.center(cy.$('#dev'));
-  cy.fit(undefined, 30);
-  cy.nodes().forEach(n => { if (targets[n.id()]) n.animate({position: targets[n.id()]}, {duration: 1400 + Math.random()*900, easing:'ease-out-cubic'}); });
-  setTimeout(() => cy.animate({fit:{eles: cy.elements(), padding: 30}}, {duration: 600}), 2400);
-  $('casefile').innerHTML = `<div class="text-xs text-slate-500">Case file · ${c.case_id}</div>
-    <h3 class="font-bold text-lg mb-2">${esc(c.headline)}</h3>
-    <div class="grid grid-cols-3 gap-2 mb-3 text-center">
-      <div class="bg-red-50 rounded p-2"><div class="text-xl font-bold text-red-700">${c.sims.length}</div><div class="text-[10px]">SIMs blocked</div></div>
-      <div class="bg-red-50 rounded p-2"><div class="text-xl font-bold text-red-700">${c.victims.length}</div><div class="text-[10px]">victims alerted</div></div>
-      <div class="bg-red-50 rounded p-2"><div class="text-xl font-bold text-red-700">${c.night_pct}%</div><div class="text-[10px]">at night</div></div></div>
-    <div class="whitespace-pre-wrap text-[13px] leading-relaxed">${esc(c.summary)}</div>`;
+let lastCase = null;
+function showCase(c){
+  lastCase = c; $('caseov').classList.remove('hidden');
+  $('caseId').textContent = c.case_id + (c.mode === 'offline' ? ', offline investigator' : ', investigated by Gemini');
+  $('caseTitle').textContent = `${c.device_id}: ${c.sims.length} SIMs issued on ${c.victims.length} stolen identities`;
+  const els = [{group:'nodes', data:{id:'dev', label:c.device_id + '\n' + c.franchise, kind:'dev'}, position:{x:0,y:0}},
+    {group:'nodes', data:{id:'me', kind:'me', label:'Reported by owner'}, position:{x:0,y:0}}, {group:'edges', data:{id:'eme', source:'dev', target:'me', kind:'me'}}];
+  const targets = {me:{x:0, y:-125}}, others = c.victims.filter(v => v.cnic !== c.trigger_cnic);
+  const cities = [...new Set(others.map(v => v.home_city))], hue = i => ['#FF6B5E','#FF8F6B','#F2B233','#FF5A87','#E37BFF','#FF7A45','#FFA3A3','#F78C6C','#FF4D3D','#F5A3C7'][i % 10];
+  others.forEach((v, i) => { const ring = i % 3, r = 200 + ring*78, a = (i/others.length)*2*Math.PI + ring*.07;
+    els.push({group:'nodes', data:{id:'v'+i, kind:'vic', col:hue(cities.indexOf(v.home_city))}, position:{x:0,y:0}}, {group:'edges', data:{id:'e'+i, source:'dev', target:'v'+i}});
+    targets['v'+i] = {x:r*Math.cos(a), y:r*Math.sin(a)}; });
+  const cy = cytoscape({container:$('graph'), elements:els, userZoomingEnabled:false, style:[
+    {selector:'node', style:{'background-color':'data(col)', width:8, height:8}},
+    {selector:'node[kind="dev"]', style:{'background-color':'#FF4D3D', width:84, height:84, label:'data(label)', 'text-wrap':'wrap', 'text-max-width':110, color:'#fff', 'font-size':9, 'text-valign':'center', 'border-width':5, 'border-color':'#5c120c', 'font-family':'Instrument Sans'}},
+    {selector:'node[kind="me"]', style:{'background-color':'#2BD47D', width:26, height:26, label:'data(label)', color:'#6BE6A5', 'font-size':12, 'font-weight':'bold', 'text-valign':'top', 'text-margin-y':-6, 'font-family':'Instrument Sans'}},
+    {selector:'edge', style:{width:.8, 'line-color':'#FF4D3D', opacity:.3}}, {selector:'edge[kind="me"]', style:{width:3, 'line-color':'#2BD47D', opacity:1}}]});
+  cy.fit(undefined, 40);
+  cy.nodes().forEach(n => targets[n.id()] && n.animate({position:targets[n.id()]}, {duration:1300 + Math.random()*900, easing:'ease-out-cubic'}));
+  setTimeout(() => cy.animate({fit:{eles:cy.elements(), padding:30}}, {duration:600}), 2300);
+  const byCity = {}; others.forEach(v => byCity[v.home_city] = (byCity[v.home_city] || 0) + 1);
+  $('casefile').innerHTML = `<div style="font-size:12px;color:#5E6E67">${esc(c.case_id)}, ${new Date().toLocaleString('en-PK')}</div>
+    <h3>${esc(c.headline)}</h3>
+    <div class="cstats"><div><b>${c.sims.length}</b><span>SIMs blocked</span></div><div><b>${c.victims.length}</b><span>Victims alerted</span></div><div><b>${c.night_pct}%</b><span>Scans at night</span></div></div>
+    <div class="sum">${esc(c.summary)}</div>
+    <div style="margin-top:14px;font-weight:700;font-size:13px">Victims by home city</div>
+    <div style="font-size:13px;color:#33463F;margin-top:4px">${Object.entries(byCity).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `${esc(k)} ${v}`).join(', ')}</div>`;
 }
-$('gclose').onclick = () => $('gwrap').classList.add('hidden');
-$('reset').onclick = () => api('/api/reset', {});
-init();
+$('casePrint').onclick = () => { if (!lastCase) return; const c = lastCase, w = window.open('', '_blank');
+  w.document.write(`<title>${esc(c.case_id)}</title><body style="font-family:Georgia,serif;max-width:720px;margin:40px auto;line-height:1.6;color:#111">
+    <h1 style="font-size:22px">Case file ${esc(c.case_id)}</h1><p><b>Device:</b> ${esc(c.device_id)}, ${esc(c.franchise)}<br><b>Opened:</b> ${new Date().toLocaleString('en-PK')}<br>
+    <b>SIMs blocked:</b> ${c.sims.length} &nbsp; <b>Victims:</b> ${c.victims.length} &nbsp; <b>Night share:</b> ${c.night_pct}%</p>
+    <h2 style="font-size:16px">Investigator summary</h2><p style="white-space:pre-wrap">${esc(c.summary)}</p>
+    <h2 style="font-size:16px">Blocked numbers</h2><p style="font-family:monospace;font-size:11px">${c.sims.map(esc).join(', ')}</p>
+    <p style="font-size:11px;color:#666">Synthetic demo data. Generated by Thumb Ledger.</p></body>`); w.document.close(); w.print(); };
+$('caseClose').onclick = () => $('caseov').classList.add('hidden');
+$('qrbtn').onclick = () => $('qrov').classList.remove('hidden');
+$('qrclose').onclick = () => $('qrov').classList.add('hidden');
+$('reset').onclick = async () => { if (confirm('Reset the demo? All registrations and alerts will be cleared.')) await api('/api/reset', {}); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('qrov').classList.add('hidden'); $('caseov').classList.add('hidden'); } });
+init().catch(e => console.warn(e));
 </script>
 </body>
 </html>

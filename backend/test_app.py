@@ -1,0 +1,287 @@
+"""Thumb Ledger test suite: functional flows, edge cases and attacks.
+
+Run from backend/:  ../.venv/Scripts/python -m pytest -q test_app.py
+"""
+import os
+import time
+
+os.environ["ADMIN_TOKEN"] = "test-admin"
+os.environ["ALERT_TIMEOUT"] = "2"
+os.environ["GOOGLE_API_KEY"] = ""   # force the offline investigator (no network, no cost)
+os.environ["GEMINI_API_KEY"] = ""
+
+import pytest
+from fastapi.testclient import TestClient
+
+import main
+
+ADMIN = {"X-Admin-Token": "test-admin"}
+GANG = "FSD-BVS-0019"
+KHI_DEVICE = None
+
+
+@pytest.fixture()
+def c():
+    with TestClient(main.app) as client:
+        main.reset_state()
+        global KHI_DEVICE
+        KHI_DEVICE = next(d for d, v in main.S["devices"].items() if v["city"] == "Karachi" and d != GANG)
+        yield client
+
+
+def register(c, cnic="42101-1111111-1", city="Karachi", lat=24.86, lng=67.0):
+    r = c.post("/api/register/simple", json={"cnic": cnic, "name": "Test User", "home_city": city, "lat": lat, "lng": lng})
+    assert r.status_code == 200, r.text
+    return r.json()["token"]
+
+
+def owner(tok):
+    return {"X-TL-Token": tok}
+
+
+def attack(c, cnic, device=GANG, mode="silicone", purpose="SIM"):
+    return c.post("/api/verify-event", headers=ADMIN, json={"cnic": cnic, "device_id": device, "mode": mode, "purpose": purpose})
+
+
+# ------------------------------------------------------------------ functional
+def test_pages_and_meta(c):
+    for path in ("/app/", "/terminal/", "/console/"):
+        assert c.get(path).status_code == 200
+    m = c.get("/api/meta").json()
+    assert m["gang_device"] == GANG and m["operator_locked"] is True
+    assert m["last_registered"] is None            # hidden from the public
+
+
+def test_genuine_local_scan_is_allowed(c):
+    tok = register(c)
+    ev = attack(c, "42101-1111111-1", device=KHI_DEVICE, mode="genuine").json()
+    assert ev["policy"] == "ALLOW" and ev["decision"] == "ALLOW"
+    sims = c.get("/api/ledger/42101-1111111-1", headers=owner(tok)).json()["sims"]
+    assert sims and sims[0]["status"] == "active"
+
+
+def test_silicone_gang_scan_alerts_owner_and_block_opens_case(c):
+    tok = register(c)
+    ev = attack(c, "42101-1111111-1").json()
+    assert ev["risk_score"] > 70 and ev["decision"] == "PENDING_OWNER"
+    assert any("Impossible travel" in r for r in ev["reasons"])
+    assert any("silicone" in r for r in ev["reasons"])
+    led = c.get("/api/ledger/42101-1111111-1", headers=owner(tok)).json()
+    assert len(led["pending"]) == 1 and led["sims"][0]["status"] == "pending"
+    r = c.post("/api/decision", headers=owner(tok), json={"alert_id": ev["alert_id"], "decision": "deny"})
+    assert r.status_code == 200 and r.json()["event"]["decision"] == "BLOCKED_BY_OWNER"
+    for _ in range(40):                              # offline investigator runs ~5 s
+        if main.S["cases"]:
+            break
+        time.sleep(0.25)
+    case = next(iter(main.S["cases"].values()))
+    assert case["device_id"] == GANG and len(case["sims"]) >= 300 and len(case["victims"]) >= 280
+    assert main.S["devices"][GANG]["status"] == "suspended"
+    # once suspended, the gang device is held automatically
+    assert attack(c, "42101-1111111-1").json()["decision"] == "HOLD"
+
+
+def test_owner_approves(c):
+    tok = register(c)
+    ev = attack(c, "42101-1111111-1").json()
+    r = c.post("/api/decision", headers=owner(tok), json={"alert_id": ev["alert_id"], "decision": "approve"})
+    assert r.json()["event"]["decision"] == "APPROVED_BY_OWNER"
+    assert c.get("/api/ledger/42101-1111111-1", headers=owner(tok)).json()["sims"][0]["status"] == "active"
+
+
+def test_unanswered_alert_is_auto_blocked(c):
+    tok = register(c)
+    ev = attack(c, "42101-1111111-1").json()
+    time.sleep(2.6)
+    led = c.get("/api/ledger/42101-1111111-1", headers=owner(tok)).json()
+    assert led["pending"] == [] and led["events"][0]["decision"] == "AUTO_BLOCKED"
+    assert led["sims"][0]["status"] == "blocked"
+    r = c.post("/api/decision", headers=owner(tok), json={"alert_id": ev["alert_id"], "decision": "approve"})
+    assert r.status_code == 409                      # too late to approve
+
+
+def test_identity_freeze(c):
+    tok = register(c)
+    assert c.post("/api/freeze", headers=owner(tok), json={"cnic": "42101-1111111-1", "frozen": True}).json()["frozen"]
+    ev = attack(c, "42101-1111111-1", device=KHI_DEVICE, mode="genuine").json()
+    assert ev["decision"] == "BLOCKED_FROZEN"        # even a genuine local scan is refused
+    c.post("/api/freeze", headers=owner(tok), json={"cnic": "42101-1111111-1", "frozen": False})
+    assert attack(c, "42101-1111111-1", device=KHI_DEVICE, mode="genuine").json()["decision"] == "ALLOW"
+
+
+def test_key_replacement_needs_owner(c):
+    tok = register(c)
+    r = c.post("/api/key-replace/request", headers=ADMIN, json={"cnic": "42101-1111111-1", "device_id": GANG, "purpose": "SIM"})
+    ev = r.json()
+    assert ev["purpose"] == "key_change" and ev["decision"] == "PENDING_OWNER"
+    assert c.post("/api/register/simple", json={"cnic": "42101-1111111-1"}).status_code == 409
+
+
+def test_unregistered_citizen_gets_hold_not_alert(c):
+    cnic = next(k for k, v in main.S["citizens"].items() if not v.get("registered"))
+    ev = attack(c, cnic).json()
+    assert ev["decision"] == "HOLD" and "alert_id" not in ev
+
+
+def test_demo_identity_has_rogue_sims_and_report_triggers_case(c):
+    d = c.get("/api/demo-identity").json()
+    tok = register(c, cnic=d["cnic"], city=d["home_city"])
+    led = c.get("/api/ledger/" + d["cnic"], headers=owner(tok)).json()
+    rogue = [s for s in led["sims"] if s["device_id"] == GANG and s["status"] == "active"]
+    assert rogue, "demo identity should already have SIMs from the gang device"
+    r = c.post("/api/sims/report", headers=owner(tok), json={"cnic": d["cnic"], "msisdn": rogue[0]["msisdn"]})
+    assert r.status_code == 200 and r.json()["investigating"]
+    assert c.post("/api/sims/report", headers=owner(tok), json={"cnic": d["cnic"], "msisdn": rogue[0]["msisdn"]}).status_code == 409
+
+
+def test_ledger_summary(c):
+    tok = register(c)
+    attack(c, "42101-1111111-1", device=KHI_DEVICE, mode="genuine")
+    s = c.get("/api/ledger/42101-1111111-1", headers=owner(tok)).json()["summary"]
+    assert s["uses"] == 1 and s["sims_active"] == 1
+
+
+# ------------------------------------------------------------------ input validation
+@pytest.mark.parametrize("cnic", ["", "123", "42101-1234567", "42101_1234567_1", "<script>", "42101-1234567-1; DROP", None, 42])
+def test_bad_cnic_rejected(c, cnic):
+    assert c.post("/api/register/simple", json={"cnic": cnic}).status_code == 400
+
+
+@pytest.mark.parametrize("body", [
+    {"home_city": "Atlantis"}, {"lat": "abc", "lng": 1}, {"lat": 200, "lng": 1}, {"lat": 10, "lng": 999}, {"lat": 10}])
+def test_bad_profile_rejected(c, body):
+    assert c.post("/api/register/simple", json={"cnic": "42101-2222222-2", **body}).status_code == 400
+
+
+def test_name_is_sanitised(c):
+    tok = register(c)
+    c.post("/api/register/simple", json={"cnic": "42101-3333333-3", "name": "<img src=x onerror=alert(1)>" + "A" * 200})
+    n = main.S["citizens"]["42101-3333333-3"]["name"]
+    assert "<" not in n and ">" not in n and len(n) <= 60
+
+
+@pytest.mark.parametrize("payload", [
+    {"cnic": "42101-1111111-1", "purpose": "loan"}, {"cnic": "42101-1111111-1", "mode": "gummy"},
+    {"cnic": "42101-1111111-1", "device_id": "NOPE"}, {"cnic": "42101-1111111-1", "device_id": ["x"]}])
+def test_bad_verify_payloads(c, payload):
+    register(c)
+    assert c.post("/api/verify-event", headers=ADMIN, json=payload).status_code == 400
+
+
+def test_unknown_cnic_404(c):
+    assert attack(c, "99999-9999999-9").status_code == 404
+
+
+@pytest.mark.parametrize("raw", ["not json", "[1,2]", "null", '"str"'])
+def test_malformed_body_is_400_not_500(c, raw):
+    for path in ("/api/register/simple", "/api/decision", "/api/register/options"):
+        r = c.post(path, content=raw, headers={"Content-Type": "application/json"})
+        assert r.status_code == 400, (path, raw, r.status_code)
+
+
+def test_decision_value_validated(c):
+    tok = register(c)
+    ev = attack(c, "42101-1111111-1").json()
+    assert c.post("/api/decision", headers=owner(tok), json={"alert_id": ev["alert_id"], "decision": "maybe"}).status_code == 400
+
+
+# ------------------------------------------------------------------ attacks
+def test_reregistration_hijack_blocked(c):
+    register(c)
+    assert c.post("/api/register/simple", json={"cnic": "42101-1111111-1"}).status_code == 409
+    assert c.post("/api/register/options", json={"cnic": "42101-1111111-1"}).status_code == 409
+
+
+def test_ledger_needs_owner_token(c):
+    tok = register(c)
+    register(c, cnic="42101-4444444-4")
+    assert c.get("/api/ledger/42101-1111111-1").status_code == 403
+    assert c.get("/api/ledger/42101-1111111-1", headers=owner("guess")).status_code == 403
+    other = c.post("/api/register/simple", json={"cnic": "42101-5555555-5"}).json()["token"]
+    assert c.get("/api/ledger/42101-1111111-1", headers=owner(other)).status_code == 403   # another user's token
+    assert c.get("/api/ledger/42101-1111111-1", headers=owner(tok)).status_code == 200
+
+
+def test_ledger_never_leaks_token(c):
+    tok = register(c)
+    assert tok not in c.get("/api/ledger/42101-1111111-1", headers=owner(tok)).text
+
+
+def test_attacker_cannot_answer_victims_alert(c):
+    register(c)
+    attacker = c.post("/api/register/simple", json={"cnic": "42101-6666666-6"}).json()["token"]
+    ev = attack(c, "42101-1111111-1").json()
+    for path in ("/api/decision", "/api/decision/options"):
+        assert c.post(path, headers=owner(attacker), json={"alert_id": ev["alert_id"], "decision": "approve"}).status_code == 403
+        assert c.post(path, json={"alert_id": ev["alert_id"], "decision": "approve"}).status_code == 403
+
+
+def test_double_decision_and_unknown_alert(c):
+    tok = register(c)
+    ev = attack(c, "42101-1111111-1").json()
+    assert c.post("/api/decision", headers=owner(tok), json={"alert_id": ev["alert_id"], "decision": "deny"}).status_code == 200
+    assert c.post("/api/decision", headers=owner(tok), json={"alert_id": ev["alert_id"], "decision": "approve"}).status_code == 409
+    assert c.post("/api/decision", headers=owner(tok), json={"alert_id": "nope", "decision": "deny"}).status_code == 404
+
+
+def test_freeze_and_report_need_owner(c):
+    register(c)
+    assert c.post("/api/freeze", json={"cnic": "42101-1111111-1", "frozen": True}).status_code == 403
+    assert c.post("/api/sims/report", json={"cnic": "42101-1111111-1", "msisdn": "0300"}).status_code == 403
+
+
+def test_cannot_report_someone_elses_sim(c):
+    tok = register(c)
+    other_sim = next(s for s in main.S["sims"] if s["cnic"] != "42101-1111111-1" and s["status"] == "active")
+    r = c.post("/api/sims/report", headers=owner(tok), json={"cnic": "42101-1111111-1", "msisdn": other_sim["msisdn"]})
+    assert r.status_code == 404 and other_sim["status"] == "active"
+
+
+@pytest.mark.parametrize("method,path,body", [
+    ("post", "/api/reset", {}), ("post", "/api/verify-event", {"cnic": "42101-1111111-1"}),
+    ("post", "/api/key-replace/request", {"cnic": "42101-1111111-1"}), ("get", "/api/console/snapshot", None),
+    ("post", "/api/investigate/EV-000001", {})])
+def test_operator_endpoints_need_admin_key(c, method, path, body):
+    kw = {"json": body} if body is not None else {}
+    assert getattr(c, method)(path, **kw).status_code == 401
+    assert getattr(c, method)(path, headers={"X-Admin-Token": "wrong"}, **kw).status_code == 401
+
+
+def test_admin_key_works(c):
+    assert c.get("/api/console/snapshot", headers=ADMIN).status_code == 200
+    assert c.get("/api/console/snapshot?key=test-admin").status_code == 200
+    register(c)
+    assert c.get("/api/meta", headers=ADMIN).json()["last_registered"] == "42101-1111111-1"
+
+
+def test_streams_need_credentials(c):
+    tok = register(c)
+    assert c.get("/api/stream?channel=console").status_code == 401
+    assert c.get("/api/stream?channel=42101-1111111-1").status_code == 403
+    assert c.get("/api/stream?channel=42101-1111111-1&token=bad").status_code == 403
+
+
+def test_investigate_unknown_event_404(c):
+    assert c.post("/api/investigate/NOPE", headers=ADMIN).status_code == 404
+
+
+def test_security_headers_and_no_docs(c):
+    r = c.get("/api/meta")
+    assert r.headers["x-content-type-options"] == "nosniff" and r.headers["x-frame-options"] == "DENY"
+    assert c.get("/docs").status_code == 404 and c.get("/openapi.json").status_code == 404
+
+
+def test_risk_engine_decoy_traveller(c):
+    """A genuine owner travelling to another city on a normal device: asked, not blocked outright."""
+    tok = register(c)
+    lhr = next(d for d, v in main.S["devices"].items() if v["city"] == "Lahore")
+    ev = attack(c, "42101-1111111-1", device=lhr, mode="genuine", purpose="bank").json()
+    assert 30 <= ev["risk_score"] <= 70 and ev["policy"] == "ASK_OWNER"
+
+
+def test_key_change_on_suspended_device_still_asks_owner(c):
+    tok = register(c)
+    main.S["devices"][GANG]["status"] = "suspended"
+    ev = c.post("/api/key-replace/request", headers=ADMIN, json={"cnic": "42101-1111111-1", "device_id": GANG}).json()
+    assert ev["decision"] == "PENDING_OWNER"
+    assert attack(c, "42101-1111111-1").json()["decision"] == "HOLD"   # SIMs on a suspended device are just held
