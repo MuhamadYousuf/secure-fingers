@@ -250,6 +250,11 @@ def root():
     return FileResponse(WEB / "home" / "index.html")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(WEB / "static" / "favicon.svg", media_type="image/svg+xml")
+
+
 app.mount("/app", StaticFiles(directory=WEB / "app", html=True), name="app")
 app.mount("/terminal", StaticFiles(directory=WEB / "terminal", html=True), name="terminal")
 app.mount("/console", StaticFiles(directory=WEB / "console", html=True), name="console")
