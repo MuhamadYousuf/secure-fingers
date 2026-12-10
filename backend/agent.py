@@ -248,7 +248,10 @@ def register(app, state, broadcast):
     S, BROADCAST = state, broadcast
     state["on_block"] = investigate
     from fastapi import HTTPException, Request
-    from main import require_admin
+    try:
+        from .main import require_admin  # Vercel: backend.agent
+    except ImportError:
+        from main import require_admin  # uvicorn / pytest from backend/
 
     @app.get("/api/agent/health")
     async def health(request: Request):
@@ -262,5 +265,7 @@ def register(app, state, broadcast):
         ev = next((e for e in reversed(S["events"]) if e["event_id"] == event_id), None)
         if not ev:
             raise HTTPException(404, "Unknown event")
-        asyncio.create_task(investigate(ev))
+        # Run to completion inside the request: serverless functions may be paused
+        # as soon as a response returns, so a detached task is not reliable.
+        await investigate(ev)
         return {"ok": True}

@@ -1,9 +1,13 @@
 """Thumb Ledger API: FastAPI app serving the API and the three web screens.
 
 Run locally:  .venv/Scripts/python -m uvicorn main:app --reload --port 8080   (from backend/)
-State is in memory (single instance). Deploy to Cloud Run with --max-instances=1.
+State is in memory. On Cloud Run deploy with --max-instances=1; on Vercel it runs as a
+single Fluid Function — see README "Deploy to Vercel" for the serverless caveats.
 """
 import asyncio
+import base64
+import hashlib
+import hmac
 import json
 import os
 import random
@@ -26,14 +30,17 @@ from webauthn.helpers.structs import (AuthenticatorAttachment, AuthenticatorSele
                                       PublicKeyCredentialDescriptor, ResidentKeyRequirement,
                                       UserVerificationRequirement)
 
-from risk import haversine_km, policy, score_event
+try:  # Vercel loads this as the module backend.main; locally it runs as plain main.
+    from .risk import haversine_km, policy, score_event
+except ImportError:  # uvicorn main:app from backend/, and pytest
+    from risk import haversine_km, policy, score_event
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 DATA = Path(os.environ.get("DATA_DIR", ROOT.parent / "data"))
 WEB = Path(os.environ.get("WEB_DIR", ROOT.parent / "web"))
 PKT = timezone(timedelta(hours=5))
-ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")      # guards operator screens (console, terminal). Unset = open (local dev).
+ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")      # guards operator screens. Unset = open locally, fail-closed when hosted.
 ALERT_TIMEOUT = int(os.environ.get("ALERT_TIMEOUT", "90"))  # seconds before an unanswered alert is auto-blocked
 MAX_SUBS, MAX_CITIZENS = 200, 5000
 
@@ -42,6 +49,12 @@ app = FastAPI(title="Thumb Ledger", docs_url=None, redoc_url=None, openapi_url=N
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
+    # Serverless functions may be suspended before an asyncio timer fires. Expire
+    # overdue alerts on the next request instead of relying only on _expire_alert().
+    try:
+        expire_due_alerts()
+    except Exception:
+        pass
     resp = await call_next(request)
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "DENY"
@@ -125,15 +138,59 @@ async def body_of(request: Request) -> dict:
     return b
 
 
+def hosted():
+    """True when running on a managed platform where an unset operator key must fail closed."""
+    return bool(os.environ.get("K_SERVICE") or os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+
+
 def require_admin(request: Request):
     """Operator screens (console, terminal) need ADMIN_TOKEN, sent only as a header (never in URLs, which get logged)."""
     if not ADMIN_TOKEN:
-        if os.environ.get("K_SERVICE"):  # running on Cloud Run: fail closed if the operator key was not configured
+        if hosted():
             raise HTTPException(503, "Operator key not configured on the server")
         return
     got = request.headers.get("x-admin-token", "")
     if not got or not secrets.compare_digest(got, ADMIN_TOKEN):
         raise HTTPException(401, "Operator key required")
+
+
+# Stream tickets are self-contained HMAC tokens, so a ticket minted by one function
+# instance is accepted by any other (Cloud Run max-instances>1, Vercel Fluid, etc.).
+STREAM_SECRET = os.environ.get("STREAM_SECRET") or ADMIN_TOKEN or secrets.token_hex(24)
+
+
+def make_ticket(channel, ttl=30):
+    payload = base64.urlsafe_b64encode(json.dumps({
+        "c": channel, "e": int((now() + timedelta(seconds=ttl)).timestamp())
+    }).encode()).decode().rstrip("=")
+    sig = hmac.new(STREAM_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()[:16]
+    return payload + "." + sig
+
+
+USED_TICKETS = {}  # ticket -> expiry; single-use within an instance (self-contained tokens work across instances)
+
+
+def consume_ticket(ticket, channel):
+    """Verify signature/expiry/channel and burn the ticket, as the old in-memory tickets did."""
+    try:
+        payload, sig = ticket.rsplit(".", 1)
+        want = hmac.new(STREAM_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()[:16]
+        if not hmac.compare_digest(want, sig):
+            return False
+        d = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        exp = d.get("e", 0)
+        if exp < int(now().timestamp()):
+            return False
+        t = int(now().timestamp())
+        for k, v in list(USED_TICKETS.items()):
+            if v < t:
+                del USED_TICKETS[k]
+        if ticket in USED_TICKETS:
+            return False
+        USED_TICKETS[ticket] = exp
+        return d.get("c") == channel
+    except Exception:
+        return False
 
 
 def is_admin(request: Request):
@@ -220,19 +277,12 @@ async def stream_ticket(request: Request):
     else:
         channel = valid_cnic(channel)
         require_owner(channel, request.headers.get("x-tl-token"))
-    tickets = S.setdefault("tickets", {})
-    t_now = now()
-    for k in [k for k, v in tickets.items() if v[1] < t_now]:
-        del tickets[k]
-    ticket = secrets.token_urlsafe(16)
-    tickets[ticket] = (channel, t_now + timedelta(seconds=30))
-    return {"ticket": ticket}
+    return {"ticket": make_ticket(channel)}
 
 
 @app.get("/api/stream")
 async def stream(request: Request, channel: str = "console", ticket: str = ""):
-    entry = S.setdefault("tickets", {}).pop(ticket, None) if ticket else None
-    if not entry or entry[0] != channel or entry[1] < now():
+    if not ticket or not consume_ticket(ticket, channel):
         raise HTTPException(401 if channel == "console" else 403, "Valid stream ticket required")
     if len(SUBS) >= MAX_SUBS:
         raise HTTPException(503, "Too many live connections")
@@ -573,6 +623,14 @@ async def _expire_alert(alert_id, after):
         _close_alert(alert, "expired", "AUTO_BLOCKED")
 
 
+def expire_due_alerts():
+    """Lazy safety net for platforms that pause background tasks between requests."""
+    t = now()
+    for alert in list(S.get("alerts", {}).values()):
+        if alert.get("status") == "pending" and datetime.fromisoformat(alert["expires"]) <= t:
+            _close_alert(alert, "expired", "AUTO_BLOCKED")
+
+
 @app.post("/api/reset")
 def reset(request: Request):
     require_admin(request)
@@ -583,7 +641,11 @@ def reset(request: Request):
 
 # agent endpoints are registered from agent.py if present
 try:
-    import agent  # noqa: F401
-    agent.register(app, S, broadcast)
+    from . import agent  # Vercel: backend.main
 except ImportError:
-    pass
+    try:
+        import agent  # uvicorn / pytest from backend/
+    except ImportError:
+        agent = None
+if agent:
+    agent.register(app, S, broadcast)

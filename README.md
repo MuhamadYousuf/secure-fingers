@@ -96,7 +96,7 @@ The console header shows whether Gemini is live. If Gemini is busy, an offline i
 - **No silent re-registration:** a protected CNIC cannot be re-registered (409). A key replacement always goes to the current owner.
 - **Owner-only data:** per-owner session tokens are checked with constant-time comparison. Ledgers, decisions, freezes and SIM reports are owner-only.
 - **Operator key:** the operator screens and endpoints need `ADMIN_TOKEN`, sent only as a header. The server fails closed on Cloud Run if the key is missing.
-- **No credentials in URLs:** live streams use single-use, channel-bound, 30-second tickets.
+- **No credentials in URLs:** live streams use signed, single-use, channel-bound, 30-second tickets (HMAC, valid across instances).
 - **Input handling:** strict validation of CNICs, purposes, cities and coordinates. Malformed bodies get a 400, never a 500. Names are sanitised and all output is HTML-escaped.
 - **Server hardening:** security headers, API docs disabled, caps on connections and registrations.
 
@@ -127,6 +127,38 @@ Optional environment variables:
 - `GOOGLE_API_KEY`: Gemini key. Without it, an offline investigator runs the same tools.
 - `ADMIN_TOKEN`: operator key.
 - `ALERT_TIMEOUT`: seconds before an unanswered alert is auto-blocked (default 90).
+- `STREAM_SECRET`: signing key for live-feed tickets (falls back to `ADMIN_TOKEN`).
+
+## Deploy to Vercel
+
+The whole app (API + all four screens) deploys as one FastAPI Vercel Function. The
+Cloud Run assumption of a single always-on process is handled by three changes:
+stateless HMAC stream tickets, lazy expiry of timed-out alerts, and a console-side
+fallback that finishes an investigation if the server's background task was paused.
+
+1. Push this repo to GitHub.
+2. In Vercel, **Add New → Project** and import it. Vercel detects FastAPI and uses
+   `backend.main:app` from `pyproject.toml`. Check that the framework is **FastAPI**,
+   not **Container** (the `Dockerfile` is only for Cloud Run/local Docker).
+3. Add environment variables in **Project Settings → Environment Variables**:
+   - `ADMIN_TOKEN` — **required**; operator screens fail closed on Vercel without it.
+   - `GOOGLE_API_KEY` — optional; if absent the offline investigator runs the same tools.
+   - `STREAM_SECRET` — optional but recommended so live tickets work across instances.
+   - `ALERT_TIMEOUT` — optional, default `90`.
+4. Deploy. The screens are at `/`, `/app/`, `/terminal/` and `/console/` on your
+   `*.vercel.app` domain. Replace the old Cloud Run URLs and operator links in this
+   README and `docs/DEMO_RUNBOOK.md` with the new domain.
+
+Limits to know:
+- Hobby functions have a 300 s maximum duration. The SSE feeds reconnect
+  automatically when a function times out, so the live screens keep working.
+- State is in memory per instance and is lost when Vercel recycles an instance
+  (~5 minutes idle). For a demo, click **Reset demo** when you start. For a
+  production deployment, move `S` to Redis/Postgres (and WebAuthn challenges to
+  a shared store) and run the agent through Vercel Queues/Workflows.
+- WebAuthn needs HTTPS and a stable RP ID; your Vercel host supplies both. Register
+  passkeys on the final domain — a passkey bound to the old Cloud Run host will not
+  work on the Vercel host.
 
 ## What is real and what is simulated
 

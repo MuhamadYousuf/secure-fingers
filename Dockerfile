@@ -6,5 +6,5 @@ COPY backend backend
 COPY data data
 COPY web web
 WORKDIR /srv/backend
-ENV PORT=8080
-CMD exec uvicorn main:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips="*"
+# Cloud Run / Vercel inject PORT (8080 / 80). Fall back to 80 for a plain docker run.
+CMD exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-80} --proxy-headers --forwarded-allow-ips="*"

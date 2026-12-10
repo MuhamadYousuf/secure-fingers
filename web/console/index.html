@@ -285,7 +285,13 @@ async function listen(){
     if (d.type === 'decision') { addEvent(d.event);
       if (['BLOCKED_BY_OWNER','AUTO_BLOCKED','BLOCKED_FROZEN'].includes(d.event.decision)) $('kHeld').textContent = ++held;
       if (d.event.decision === 'BLOCKED_BY_OWNER') banner(d.reported_sim ? 'Citizen reported a SIM that is not theirs' : 'Owner said “Not me”. Signed by their phone.');
-      if (d.event.decision === 'AUTO_BLOCKED') banner('Owner did not answer in time: blocked by default'); }
+      if (d.event.decision === 'AUTO_BLOCKED') banner('Owner did not answer in time: blocked by default');
+      // On serverless hosting a background task started by /api/decision may be
+      // paused when the response ends. Ask the server to finish the investigation.
+      if (['BLOCKED_BY_OWNER','AUTO_BLOCKED'].includes(d.event.decision) && !investigated.has(d.event.device_id)) {
+        investigated.add(d.event.device_id);
+        api('/api/investigate/' + encodeURIComponent(d.event.event_id), {}).catch(() => {});
+      } }
     if (d.type === 'investigation') { investigated.add(d.device_id); document.querySelectorAll('.inv').forEach(b => b.remove()); $('agent').innerHTML = ''; $('agentStatus').textContent = 'Investigating ' + d.device_id; $('agentStatus').className = 'status on'; }
     if (d.type === 'agent_step') agentStep(d.text, d.cls || '');
     if (d.type === 'case') { $('agentStatus').textContent = d.case.case_id + ' opened'; $('agentStatus').className = 'status'; showCase(d.case); loadSnapshot(); }

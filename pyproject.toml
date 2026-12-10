@@ -1,0 +1,15 @@
+[project]
+name = "thumb-ledger"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.165.1",
+  "google-adk==2.16.0",
+  "google-genai==3.7.0",
+  "python-dotenv==1.2.4",
+  "uvicorn[standard]==0.55.0",
+  "webauthn==3.0.1",
+]
+
+[tool.vercel]
+entrypoint = "backend.main:app"
