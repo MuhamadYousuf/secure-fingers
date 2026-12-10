@@ -39,6 +39,11 @@ ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 DATA = Path(os.environ.get("DATA_DIR", ROOT.parent / "data"))
 WEB = Path(os.environ.get("WEB_DIR", ROOT.parent / "web"))
+# Vercel bundles the repo but may run from a different working directory.
+if not (DATA / "meta.json").exists():
+    DATA = Path("data").resolve()
+if not (WEB / "home" / "index.html").exists():
+    WEB = Path("web").resolve()
 PKT = timezone(timedelta(hours=5))
 ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")      # guards operator screens. Unset = open locally, fail-closed when hosted.
 ALERT_TIMEOUT = int(os.environ.get("ALERT_TIMEOUT", "90"))  # seconds before an unanswered alert is auto-blocked
