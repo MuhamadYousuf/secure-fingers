@@ -13,29 +13,29 @@ Thumb Ledger makes the CNIC owner's phone the second factor for their thumb:
 
 ## Try it (judges start here)
 
-Live app: **https://thumb-ledger-842397222016.asia-south1.run.app**
+Live app: **<YOUR_APP_URL>**
 
 | Screen | Full URL | Who |
 |---|---|---|
-| Landing page | https://thumb-ledger-842397222016.asia-south1.run.app/ | Everyone |
-| Citizen app (PWA, English and Urdu) | https://thumb-ledger-842397222016.asia-south1.run.app/app/ | Citizens, on a phone. No key needed |
-| Franchise scanner (attack simulator) | https://thumb-ledger-842397222016.asia-south1.run.app/terminal/ | Operator key needed |
-| Fraud operations console | https://thumb-ledger-842397222016.asia-south1.run.app/console/ | Operator key needed |
+| Landing page | <YOUR_APP_URL>/ | Everyone |
+| Citizen app (PWA, English and Urdu) | <YOUR_APP_URL>/app/ | Citizens, on a phone. No key needed |
+| Franchise scanner (attack simulator) | <YOUR_APP_URL>/terminal/ | Operator key needed |
+| Fraud operations console | <YOUR_APP_URL>/console/ | Operator key needed |
 
 The landing page also has an **Operator console** button (top right) and a "Try it" section linking all three screens.
 
 ### The operator key
 
 The scanner and console show citizens' verification data and can reset the demo, so they are locked with an operator key.
-**Operator key for judges: `f2b6fd4422b097d5`**
+The key is set as the `ADMIN_TOKEN` environment variable on the server (Vercel project settings) and shared privately with judges and the demo team. It is never written in this repository.
 
-One-click links with the key already filled in:
-- Console: https://thumb-ledger-842397222016.asia-south1.run.app/console/#key=f2b6fd4422b097d5
-- Scanner: https://thumb-ledger-842397222016.asia-south1.run.app/terminal/#key=f2b6fd4422b097d5
+One-click links (replace `<YOUR_APP_URL>` with the deployment and `<OPERATOR_KEY>` with the key you were given):
+- Console: `<YOUR_APP_URL>/console/#key=<OPERATOR_KEY>`
+- Scanner: `<YOUR_APP_URL>/terminal/#key=<OPERATOR_KEY>`
 
 Other ways to use it:
 - Open a screen and paste the key into the **Operator sign-in** box that appears. It is remembered in that browser.
-- Or open the URL with the key after a `#`, for example `https://thumb-ledger-842397222016.asia-south1.run.app/console/#key=THE_KEY`. The part after `#` is never sent to the server, and the page removes it from the address bar.
+- The part after `#` is never sent to the server, and the page removes it from the address bar.
 
 ### How to test it (about 5 minutes)
 
@@ -95,7 +95,7 @@ The console header shows whether Gemini is live. If Gemini is busy, an offline i
 - **Passkeys:** owner decisions are WebAuthn assertions verified server-side (challenge, origin, RP ID, sign count, user verification).
 - **No silent re-registration:** a protected CNIC cannot be re-registered (409). A key replacement always goes to the current owner.
 - **Owner-only data:** per-owner session tokens are checked with constant-time comparison. Ledgers, decisions, freezes and SIM reports are owner-only.
-- **Operator key:** the operator screens and endpoints need `ADMIN_TOKEN`, sent only as a header. The server fails closed on Cloud Run if the key is missing.
+- **Operator key:** the operator screens and endpoints need `ADMIN_TOKEN`, sent only as a header. The server fails closed when hosted (Vercel or Cloud Run) if the key is missing.
 - **No credentials in URLs:** live streams use signed, single-use, channel-bound, 30-second tickets (HMAC, valid across instances).
 - **Input handling:** strict validation of CNICs, purposes, cities and coordinates. Malformed bodies get a 400, never a 500. Names are sanitised and all output is HTML-escaped.
 - **Server hardening:** security headers, API docs disabled, caps on connections and registrations.
@@ -146,14 +146,18 @@ fallback that finishes an investigation if the server's background task was paus
    - `STREAM_SECRET` — optional but recommended so live tickets work across instances.
    - `ALERT_TIMEOUT` — optional, default `90`.
 4. Deploy. The screens are at `/`, `/app/`, `/terminal/` and `/console/` on your
-   `*.vercel.app` domain. Replace the old Cloud Run URLs and operator links in this
-   README and `docs/DEMO_RUNBOOK.md` with the new domain.
+   `*.vercel.app` domain. Use it as `<YOUR_APP_URL>` in this README and
+   `docs/DEMO_RUNBOOK.md`.
 
 Limits to know:
 - Hobby functions have a 300 s maximum duration. The SSE feeds reconnect
-  automatically when a function times out, so the live screens keep working.
+  automatically when a function times out, and every screen catches up on what it
+  missed (phone re-fetches its ledger, terminal looks up its scan, console reloads its
+  snapshot), so no alert or decision is lost in the gap.
 - State is in memory per instance and is lost when Vercel recycles an instance
-  (~5 minutes idle). For a demo, click **Reset demo** when you start. For a
+  (~5 minutes idle). The console header shows "Server up since HH:MM" and a banner
+  when the instance changes; the phone then asks to register again. For a demo,
+  click **Reset demo** when you start. For a
   production deployment, move `S` to Redis/Postgres (and WebAuthn challenges to
   a shared store) and run the agent through Vercel Queues/Workflows.
 - WebAuthn needs HTTPS and a stable RP ID; your Vercel host supplies both. Register

@@ -278,6 +278,9 @@ const SWA = window.SimpleWebAuthnBrowser;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 let me = JSON.parse(localStorage.getItem('tl_me') || 'null'); if (me && !me.token) me = null;
 let lang = localStorage.getItem('tl_lang') || 'en', meta = null, led = null, currentAlert = null, audioCtx = null, cdTimer = null, es = null;
+// Catch-up state: Vercel Hobby cuts live feeds every 300 s, so the ledger is also re-fetched (see refresh()).
+let ledSig = '', refreshSeq = 0, appliedSeq = 0, deciding = false, forgotten = false;
+const handled = new Set();   // alert_ids already answered, expired or closed: never shown (or beeped) again
 
 const T = {
  en:{}, // English comes from the HTML itself
@@ -385,9 +388,38 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   ['activity','sims','settings'].forEach(t => $('tab-'+t).classList.toggle('hidden', t !== b.dataset.tab)); window.scrollTo(0,0);
 });
 async function refresh(){
-  try { led = await api('/api/ledger/' + encodeURIComponent(me.cnic)); }
-  catch(e){ if (e.status === 403) { localStorage.removeItem('tl_me'); location.reload(); } return; }
-  renderHome(); led.pending.forEach(showAlert);
+  if (!me || forgotten) return;
+  const seq = ++refreshSeq; let next;
+  try { next = await api('/api/ledger/' + encodeURIComponent(me.cnic)); }
+  catch(e){ if (e.status === 403) serverForgot(); return; }
+  if (seq < appliedSeq || forgotten) return;   // an older response arrived after a newer one
+  appliedSeq = seq; led = next;
+  // An alert on screen is settled only from a confirmed final decision in this reply. A reply that has no
+  // trace of the alert (or still shows it pending) may predate the scan, so it never closes or hides the alert.
+  if (currentAlert && !deciding) {
+    const ev = led.events.find(e => e.alert_id === currentAlert.alert_id);
+    if (ev && ev.decision && ev.decision !== 'PENDING_OWNER') settle(currentAlert, ev);
+  }
+  const sig = JSON.stringify(led);
+  if (sig !== ledSig) { ledSig = sig; renderHome(); }   // re-render only on change: no flicker or scroll jumps
+  led.pending.forEach(showAlert);
+}
+function homeVisible(){ return me && !forgotten && document.visibilityState === 'visible' && !$('home').classList.contains('hidden'); }
+setInterval(() => { if (homeVisible()) refresh(); }, 4000);
+document.addEventListener('visibilitychange', () => { if (homeVisible()) refresh(); });
+// V-1: the server keeps registrations in memory. A 403 here means it restarted (or the demo was reset) and forgot this phone.
+function serverForgot(){
+  if (forgotten) return; forgotten = true;
+  if (es) es.close(); clearInterval(cdTimer); $('alert').classList.add('hidden');
+  $('dIcon').style.background = '#FFF4DB';
+  $('dIcon').innerHTML = '<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#B37900" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>';
+  $('dTitle').innerHTML = 'Please register again<br><span lang="ur" dir="rtl">براہ کرم دوبارہ رجسٹر کریں</span>';
+  $('dText').innerHTML = 'The server restarted (or the demo was reset) and no longer knows this phone.<br><br>' +
+    '<span lang="ur" dir="rtl">سرور دوبارہ شروع ہوا (یا ڈیمو ری سیٹ ہوا) اور اب اس فون کو نہیں پہچانتا۔</span>';
+  $('dReceipt').innerHTML = '';
+  $('dOk').textContent = 'Register again · دوبارہ رجسٹر کریں';
+  $('dOk').onclick = () => { localStorage.removeItem('tl_me'); location.reload(); };
+  $('done').classList.remove('hidden');
 }
 const PURPOSE = {SIM:['New SIM','نئی سم'], bank:['Bank account','بینک اکاؤنٹ'], wallet:['Mobile wallet','موبائل والٹ'], key_change:['Key replacement','کلید کی تبدیلی'], reverify:['Re-verification','دوبارہ تصدیق']};
 const DEC = {ALLOW:['Allowed','اجازت','n'], ALLOW_FLAGGED:['Allowed, flagged','مشکوک','a'], PENDING_OWNER:['Needs you','آپ کا انتظار','a'], HOLD:['Held','روکا گیا','r'],
@@ -451,6 +483,7 @@ async function listen(){
   if (es) es.close();
   let t; try { t = (await api('/api/stream-ticket', {channel: me.cnic})).ticket; } catch(e){ if (e.status === 403) return; return setTimeout(listen, 3000); }
   es = new EventSource('/api/stream?channel=' + encodeURIComponent(me.cnic) + '&ticket=' + encodeURIComponent(t));
+  es.onopen = () => refresh();   // catch up on anything sent while the feed was down
   es.onmessage = m => { const d = JSON.parse(m.data);
     if (d.type === 'alert') showAlert(d.alert);
     if (d.type === 'decision') { if (currentAlert && d.alert && d.alert.alert_id === currentAlert.alert_id && d.alert.status === 'expired') expired(); refresh(); }
@@ -462,7 +495,7 @@ async function listen(){
 function beep(){ try { audioCtx = audioCtx || new AudioContext(); [0,.3,.6,1.2,1.5,1.8].forEach(t => { const o = audioCtx.createOscillator(), g = audioCtx.createGain();
   o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination); g.gain.value = .25; o.start(audioCtx.currentTime+t); o.stop(audioCtx.currentTime+t+.18); }); } catch(e){} }
 function showAlert(a){
-  if (currentAlert && currentAlert.alert_id === a.alert_id) return;
+  if (handled.has(a.alert_id) || (currentAlert && currentAlert.alert_id === a.alert_id)) return;
   currentAlert = a; const e = a.event, d = a.device, key = a.kind === 'key_change', p = PURPOSE[e.purpose] || [e.purpose, e.purpose];
   $('atitle').textContent = key ? tr('a_key', 'Someone is trying to replace your identity key') : tr('a_title', 'Was this you?');
   $('asub').textContent = key ? (lang==='ur' ? 'دعویٰ: "میرا فون گم ہو گیا"' : 'They claim “I lost my phone” and want a new key on your CNIC.')
@@ -485,22 +518,35 @@ function showAlert(a){
   tick(); cdTimer = setInterval(tick, 500);
 }
 async function decide(decision){
-  const a = currentAlert; $('deny').disabled = $('approve').disabled = true;
+  const a = currentAlert; deciding = true; $('deny').disabled = $('approve').disabled = true;
   $('amsg').textContent = lang==='ur' ? 'آپ کے فون کی محفوظ چِپ سے دستخط…' : 'Signing with your phone’s secure chip…';
   try {
     const o = await api('/api/decision/options', {alert_id: a.alert_id});
     let credential = null; if (o.passkey) credential = await SWA.startAuthentication({optionsJSON: o.options});
     const r = await api('/api/decision', {alert_id: a.alert_id, decision, credential});
-    closeAlert();
-    const rows = [[lang==='ur'?'دکان':'Shop', `${a.device.franchise_name}, ${a.device.city}`], [lang==='ur'?'آلہ':'Device', a.device.device_id],
-      [lang==='ur'?'دستخط':'Signature', r.signed ? (lang==='ur'?'فون کی کلید سے تصدیق شدہ':'Verified with your phone key') : (lang==='ur'?'بغیر دستخط (ڈیمو)':'Unsigned (demo fallback)')]];
-    if (decision === 'deny') result('blocked', lang==='ur'?'روک دیا گیا':'Blocked', a.kind === 'key_change'
-        ? (lang==='ur'?'آپ کی کلید وہی رہے گی۔ کوشش رپورٹ کر دی گئی۔':'Your key stays the same. The attempt has been reported.')
-        : (lang==='ur'?'کوئی سم جاری نہیں ہوئی۔ اس دکان کی تحقیق شروع ہو گئی ہے۔':'No SIM was issued. An investigation into this shop has started.'), rows);
-    else result('ok', lang==='ur'?'منظور':'Approved', lang==='ur'?'آپ کی تصدیق مکمل ہو گئی۔':'Your verification goes through.', rows);
+    closeAlert(); decidedResult(a, decision === 'approve', r.signed);
   } catch(e){ $('amsg').textContent = e.status === 409 ? (lang==='ur'?'وقت ختم: پہلے ہی روک دیا گیا':'Too late: it was already blocked automatically.') : e.message; $('deny').disabled = $('approve').disabled = false; }
+  finally { deciding = false; }
 }
-function closeAlert(){ clearInterval(cdTimer); $('alert').classList.add('hidden'); $('idcard').classList.remove('attack'); currentAlert = null; }
+function decidedResult(a, approved, signed){
+  const rows = [[lang==='ur'?'دکان':'Shop', `${a.device.franchise_name}, ${a.device.city}`], [lang==='ur'?'آلہ':'Device', a.device.device_id],
+    [lang==='ur'?'دستخط':'Signature', signed ? (lang==='ur'?'فون کی کلید سے تصدیق شدہ':'Verified with your phone key') : (lang==='ur'?'بغیر دستخط (ڈیمو)':'Unsigned (demo fallback)')]];
+  if (!approved) result('blocked', lang==='ur'?'روک دیا گیا':'Blocked', a.kind === 'key_change'
+      ? (lang==='ur'?'آپ کی کلید وہی رہے گی۔ کوشش رپورٹ کر دی گئی۔':'Your key stays the same. The attempt has been reported.')
+      : (lang==='ur'?'کوئی سم جاری نہیں ہوئی۔ اس دکان کی تحقیق شروع ہو گئی ہے۔':'No SIM was issued. An investigation into this shop has started.'), rows);
+  else result('ok', lang==='ur'?'منظور':'Approved', lang==='ur'?'آپ کی تصدیق مکمل ہو گئی۔':'Your verification goes through.', rows);
+}
+// The alert on screen was settled while this phone was not listening: reuse the expired / result screens.
+// Only called with the alert's event carrying a final decision (see refresh()).
+function settle(a, ev){
+  const D = ev.decision;
+  if (D === 'AUTO_BLOCKED') return expired();
+  closeAlert();
+  if (D === 'APPROVED_BY_OWNER' || D === 'BLOCKED_BY_OWNER') decidedResult(a, D === 'APPROVED_BY_OWNER', !!ev.signed);
+}
+// Marks the alert as handled, so only call it when the alert really ended: the owner decided here,
+// it expired, or settle() saw a confirmed final decision.
+function closeAlert(){ clearInterval(cdTimer); if (currentAlert) handled.add(currentAlert.alert_id); $('alert').classList.add('hidden'); $('idcard').classList.remove('attack'); currentAlert = null; }
 function expired(){ const a = currentAlert; closeAlert();
   result('blocked', lang==='ur'?'خودبخود روک دیا گیا':'Blocked automatically', lang==='ur'?'آپ نے وقت پر جواب نہیں دیا، اس لیے ہم نے اجازت نہیں دی۔':'You didn’t answer in time, so we refused it. Nothing was issued in your name.',
     [[lang==='ur'?'دکان':'Shop', `${a.device.franchise_name}, ${a.device.city}`], [lang==='ur'?'وجہ':'Rule', lang==='ur'?'خاموشی = انکار':'Silence means no']]); }

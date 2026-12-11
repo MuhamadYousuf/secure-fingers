@@ -48,6 +48,10 @@ PKT = timezone(timedelta(hours=5))
 ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")      # guards operator screens. Unset = open locally, fail-closed when hosted.
 ALERT_TIMEOUT = int(os.environ.get("ALERT_TIMEOUT", "90"))  # seconds before an unanswered alert is auto-blocked
 MAX_SUBS, MAX_CITIZENS = 200, 5000
+# Per-process identity. State lives in memory, so a new id means every registration,
+# alert and case was wiped (e.g. Vercel recycled the instance). Not a secret.
+INSTANCE_ID = uuid.uuid4().hex[:12]
+STARTED_AT = datetime.now(PKT).isoformat(timespec="seconds")
 
 app = FastAPI(title="Thumb Ledger", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -274,7 +278,8 @@ def meta(request: Request):
             "devices": [{k: d[k] for k in ("device_id", "city", "franchise_name", "operator", "latlng", "status")} for d in devs],
             "last_registered": S["last_registered"] if is_admin(request) else None,
             "operator_locked": bool(ADMIN_TOKEN), "alert_timeout": ALERT_TIMEOUT,
-            "maps_key": os.environ.get("MAPS_API_KEY", "")}
+            "maps_key": os.environ.get("MAPS_API_KEY", ""),
+            "instance_id": INSTANCE_ID, "started_at": STARTED_AT}
 
 
 @app.post("/api/stream-ticket")
@@ -328,6 +333,18 @@ def snapshot(request: Request):
                        "sims_blocked": sum(1 for s in S["sims"] if s["status"] == "blocked")},
             "cases": list(S["cases"].values()), "watchlist": watchlist(),
             "agent_log": S["agent_log"][-200:], "agent_state": S["agent_state"]}
+
+
+@app.get("/api/console/event/{event_id}")
+def event_status(event_id: str, request: Request):
+    """Operator: the current decision for one scan, so the terminal can catch up after a live-feed gap."""
+    require_admin(request)
+    ev = next((e for e in reversed(S["events"]) if e["event_id"] == event_id), None)
+    if not ev:
+        raise HTTPException(404, "Unknown event")
+    alert = S["alerts"].get(ev.get("alert_id") or "")
+    return {"event_id": ev["event_id"], "decision": ev.get("decision"), "signed": bool(ev.get("signed")),
+            "alert_status": alert["status"] if alert else None}
 
 
 @app.get("/api/console/replay")

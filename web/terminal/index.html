@@ -104,7 +104,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 </div>
 
 <div class="keyov hidden" id="keyov"><form id="keyform">
-  <h2 style="font-size:17px">Operator key</h2><p style="color:var(--muted);font-size:13px;margin:6px 0 12px">The terminal simulator is for the demo operator. Judges: the key is in the README.</p>
+  <h2 style="font-size:17px">Operator key</h2><p style="color:var(--muted);font-size:13px;margin:6px 0 12px">The terminal simulator is for the demo operator. Ask the presenter for the key.</p>
   <input id="keyin" class="in" type="password" placeholder="Operator key" aria-label="Operator key"><button class="go" style="margin-top:12px">Unlock</button>
 </form></div>
 
@@ -121,7 +121,7 @@ async function api(path, body){
 }
 $('keyform').onsubmit = e => { e.preventDefault(); localStorage.setItem('tl_admin', $('keyin').value.trim()); location.reload(); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let meta, mode = 'silicone', current = null, busy = false;
+let meta, mode = 'silicone', current = null, busy = false, waiting = false;  // waiting: verdict for `current` not shown yet
 function line(t, cls=''){ $('log').insertAdjacentHTML('beforeend', `<div class="${cls}">${esc(t)}</div>`); $('log').scrollTop = 1e9; }
 function verdict(t, cls){ const v = $('verdict'); v.textContent = t; v.className = 'verdict ' + cls; }
 function led(s){ $('led').className = 'led ' + (s || ''); }
@@ -140,7 +140,7 @@ document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { mode =
 
 async function run(path){
   if (busy) return; busy = true;
-  $('log').innerHTML = ''; $('verdict').className = 'verdict hidden'; led('busy');
+  waiting = false; $('log').innerHTML = ''; $('verdict').className = 'verdict hidden'; led('busy');
   const key = path.includes('key-replace');
   line(key ? 'REQUEST: REPLACE IDENTITY KEY' : 'REQUEST: ' + $('purpose').selectedOptions[0].text.toUpperCase());
   line('CNIC ' + $('cnic').value.trim());
@@ -154,7 +154,7 @@ async function run(path){
   line(`Thumb Ledger risk check: ${ev.risk_score}/100`, ev.risk_score >= 30 ? 'warn' : '');
   ev.reasons.forEach(r => line('- ' + r, 'r')); await sleep(300);
   const D = ev.decision;
-  if (D === 'PENDING_OWNER') { line("Waiting for the CNIC owner's phone..."); verdict('WAITING FOR OWNER', 'v-wait'); }
+  if (D === 'PENDING_OWNER') { line("Waiting for the CNIC owner's phone..."); verdict('WAITING FOR OWNER', 'v-wait'); waiting = true; busy = false; return checkCurrent(); }
   else if (D === 'ALLOW' || D === 'ALLOW_FLAGGED') { verdict(key ? 'KEY REPLACED' : 'APPROVED', 'v-ok'); led(); }
   else if (D === 'BLOCKED_FROZEN') { line('Owner has frozen this identity.', 'warn'); verdict('REFUSED: FROZEN', 'v-bad'); led('bad'); }
   else { verdict('HELD FOR REVIEW', 'v-bad'); led('bad'); }
@@ -164,16 +164,31 @@ $('go').onclick = () => run('/api/verify-event');
 $('pad').onclick = () => run('/api/verify-event');
 $('keyrep').onclick = () => run('/api/key-replace/request');
 
+// Render the owner's final answer for the scan in `current`, exactly once (from the live feed or from a catch-up lookup).
+function finish(eventId, D, signed){
+  if (!waiting || eventId !== current || !D || D === 'PENDING_OWNER') return;
+  waiting = false;
+  if (D === 'APPROVED_BY_OWNER') { line('Owner approved on their phone.'); verdict('APPROVED BY OWNER', 'v-ok'); led(); }
+  else if (D === 'AUTO_BLOCKED') { line('Owner did not answer in time.', 'warn'); line('Silence means no.'); verdict('BLOCKED: NO ANSWER', 'v-bad'); led('bad'); }
+  else { line('OWNER SAID: NOT ME', 'warn'); line(signed ? "Signed by the owner's phone key (verified)." : 'Owner decision (unsigned demo mode).'); verdict('BLOCKED BY OWNER', 'v-bad'); led('bad'); }
+}
+// Live feeds are cut every 300 s on Vercel Hobby. Ask the server directly so a decision made during a gap is not missed.
+async function checkCurrent(){
+  if (!waiting || !current) return;
+  const id = current;
+  try { const s = await api('/api/console/event/' + encodeURIComponent(id)); finish(id, s.decision, s.signed); }
+  catch(e){ if (/unknown event/i.test(e.message) && waiting && id === current) { waiting = false;
+    line('SERVER RESTARTED: this scan was lost.', 'warn'); line('سرور دوبارہ شروع ہوا: یہ اسکین ضائع ہو گیا۔', 'warn');
+    verdict('SERVER RESTARTED · سرور ری اسٹارٹ', 'v-bad'); led('bad'); } }
+}
+setInterval(checkCurrent, 3000);
 async function listen(){
   let t; try { t = (await api('/api/stream-ticket', {channel:'console'})).ticket; } catch(e){ return setTimeout(listen, 3000); }
   const es = new EventSource('/api/stream?channel=console&ticket=' + encodeURIComponent(t));
+  es.onopen = checkCurrent;
   es.onmessage = m => { const d = JSON.parse(m.data);
     if (d.type === 'reset') location.reload();
-    if (d.type !== 'decision' || !d.event || d.event.event_id !== current) return;
-    const D = d.event.decision;
-    if (D === 'APPROVED_BY_OWNER') { line('Owner approved on their phone.'); verdict('APPROVED BY OWNER', 'v-ok'); led(); }
-    else if (D === 'AUTO_BLOCKED') { line('Owner did not answer in time.', 'warn'); line('Silence means no.'); verdict('BLOCKED: NO ANSWER', 'v-bad'); led('bad'); }
-    else { line('OWNER SAID: NOT ME', 'warn'); line(d.alert && d.alert.signed ? "Signed by the owner's phone key (verified)." : 'Owner decision (unsigned demo mode).'); verdict('BLOCKED BY OWNER', 'v-bad'); led('bad'); }
+    if (d.type === 'decision' && d.event) finish(d.event.event_id, d.event.decision, d.event.signed || (d.alert && d.alert.signed));
   };
   es.onerror = () => { es.close(); setTimeout(listen, 2500); };
 }

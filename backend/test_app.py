@@ -333,3 +333,27 @@ def test_agent_transcript_survives_console_reload(c):
     tok2 = register(c, cnic="42101-7777777-7")
     ev2 = attack(c, "42101-7777777-7").json()
     assert ev2["decision"] == "HOLD"   # device already suspended by the first case
+
+
+# ------------------------------------------------------------------ live-feed catch-up and restart indicator
+def test_meta_exposes_instance_id_and_start_time(c):
+    from datetime import datetime
+    m = c.get("/api/meta").json()   # public: not secrets
+    assert m["instance_id"] == main.INSTANCE_ID and len(m["instance_id"]) >= 8
+    assert datetime.fromisoformat(m["started_at"]).tzinfo is not None
+    main.reset_state()              # "Reset demo" is not a restart: same instance
+    assert c.get("/api/meta").json()["instance_id"] == m["instance_id"]
+
+
+def test_event_status_needs_operator_key(c):
+    tok = register(c)
+    ev = attack(c, "42101-1111111-1").json()
+    path = "/api/console/event/" + ev["event_id"]
+    assert c.get(path).status_code == 401
+    assert c.get(path, headers={"X-Admin-Token": "wrong"}).status_code == 401
+    r = c.get(path, headers=ADMIN)
+    assert r.status_code == 200 and r.json()["decision"] == "PENDING_OWNER" and r.json()["alert_status"] == "pending"
+    c.post("/api/decision", headers=owner(tok), json={"alert_id": ev["alert_id"], "decision": "deny"})
+    s = c.get(path, headers=ADMIN).json()
+    assert s == {"event_id": ev["event_id"], "decision": "BLOCKED_BY_OWNER", "signed": False, "alert_status": "blocked"}
+    assert c.get("/api/console/event/NOPE", headers=ADMIN).status_code == 404

@@ -106,6 +106,10 @@ tr:last-child td{border:0}
 .rpclock{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted)}
 .rprow{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
 .rprow b{color:var(--signal);font-variant-numeric:tabular-nums}
+.uptime{font-size:12px;color:var(--muted);white-space:nowrap}
+.restart{position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:1150;background:var(--amber);color:#1d1400;padding:12px 16px;border-radius:10px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;gap:14px;align-items:center;max-width:92vw}
+.restart span{display:block;font-weight:500;font-size:13px}
+.restart button{height:30px;padding:0 10px;border-radius:7px;background:rgba(0,0,0,.15);font-weight:700}
 .hidden{display:none!important}
 @media (max-width:1380px){.kpi span{font-size:11px}.kpi b{font-size:19px}.brand span{display:none}}
 @media (max-width:1100px){.app{height:auto}.grid{grid-template-columns:1fr}.right{grid-template-rows:420px 420px}.kpis{display:none}}
@@ -125,6 +129,7 @@ tr:last-child td{border:0}
     <div class="kpi red"><b id="kCases">0</b><span>Open cases</span></div>
   </div>
   <div class="hact">
+    <span class="uptime" id="uptime" title="When this server instance started. State is in memory, so a restart wipes it."></span>
     <span class="chip" id="gem" title="Gemini status for the investigator agent"><i></i>Checking Gemini…</span>
     <button class="hbtn" id="replayBtn">Replay 2021 attack</button>
     <a class="hbtn" id="termLink" href="/terminal/" target="_blank">BVS terminal</a>
@@ -168,6 +173,10 @@ tr:last-child td{border:0}
 </div>
 </div>
 
+<div class="restart hidden" id="restartBar" role="alert"><div>Server restarted: all registrations, alerts and cases were wiped. Phones must register again.
+  <span lang="ur" dir="rtl">سرور دوبارہ شروع ہوا: تمام رجسٹریشن، الرٹس اور کیسز مٹ گئے۔ فونز کو دوبارہ رجسٹر کرنا ہوگا۔</span></div>
+  <button id="restartClose" aria-label="Dismiss">OK</button></div>
+
 <div class="qrov hidden" id="qrov">
   <h1>Protect your thumbprint in 30 seconds</h1>
   <p>Scan with your phone camera. Then watch what happens when someone uses a copy of it.</p>
@@ -184,7 +193,7 @@ tr:last-child td{border:0}
 
 <div class="keyov hidden" id="keyov"><form id="keyform">
   <h2 style="font-size:18px">Operator sign-in</h2>
-  <p style="color:var(--muted);margin-top:6px;font-size:13px">This screen shows citizens' verification data. Enter the operator key. Judges: the key is in the README.</p>
+  <p style="color:var(--muted);margin-top:6px;font-size:13px">This screen shows citizens' verification data. Enter the operator key. Ask the presenter for it.</p>
   <input id="keyin" type="password" autocomplete="off" placeholder="Operator key" aria-label="Operator key">
   <button class="pbtn w" style="width:100%">Open console</button>
 </form></div>
@@ -203,7 +212,8 @@ async function api(path, body){
 }
 $('keyform').onsubmit = e => { e.preventDefault(); localStorage.setItem('tl_admin', $('keyin').value.trim()); location.reload(); };
 
-let meta, map, markers = {}, routeLayer = null, held = 0, investigated = new Set();
+let meta, map, markers = {}, routeLayer = null, held = 0, investigated = new Set(), fallbackFired = new Set();
+const BLOCKS = ['BLOCKED_BY_OWNER','AUTO_BLOCKED'];
 const riskColor = s => s > 70 ? 'var(--alarm)' : s >= 30 ? 'var(--amber)' : 'var(--signal)';
 const riskBg = s => s > 70 ? 'rgba(255,77,61,.16)' : s >= 30 ? 'rgba(242,178,51,.15)' : 'rgba(43,212,125,.12)';
 const DEC = {ALLOW:['Allowed','t-g'], ALLOW_FLAGGED:['Allowed, flagged','t-a'], PENDING_OWNER:['Asking owner','t-a'], HOLD:['Held','t-r'],
@@ -223,7 +233,34 @@ async function init(){
   meta.devices.forEach(d => { markers[d.device_id] = L.circleMarker(d.latlng, {radius:5, color:'#0A1A15', weight:1.5, fillColor:'#56756a', fillOpacity:.95})
     .bindTooltip(`<b>${esc(d.device_id)}</b><br>${esc(d.franchise_name)}`).addTo(map); });
   $('mapNote').textContent = meta.devices.length + ' franchise scanners';
+  instanceSeen(meta);
   await loadSnapshot(); listen(); gemini();
+}
+// ---------------------------------------------------------------- V-1: notice when the server instance restarted
+function instanceSeen(m){
+  if (!m || !m.instance_id) return false;
+  $('uptime').textContent = 'Server up since ' + new Date(m.started_at).toLocaleTimeString('en-PK', {hour:'2-digit', minute:'2-digit'});
+  const prev = sessionStorage.getItem('tl_instance'); sessionStorage.setItem('tl_instance', m.instance_id);
+  if (prev && prev !== m.instance_id) { $('restartBar').classList.remove('hidden'); investigated = new Set(); fallbackFired = new Set(); return true; }
+  return false;
+}
+$('restartClose').onclick = () => $('restartBar').classList.add('hidden');
+async function checkInstance(){ try { return instanceSeen(await api('/api/meta')); } catch(e){ return false; } }
+setInterval(async () => { if (await checkInstance()) loadSnapshot().catch(() => {}); }, 20000);   // /api/meta only, unless the server restarted
+// ---------------------------------------------------------------- V-2: catch up after a live-feed gap (Vercel cuts feeds every 300 s)
+async function resync(){
+  await checkInstance();
+  let s; try { s = await loadSnapshot(); } catch(e){ return; }
+  // A block decided during the gap never reached us, so the serverless investigation fallback did not fire. Fire it once now.
+  if (s.agent_state && s.agent_state.status === 'investigating') return;
+  const caseDevs = new Set(s.cases.map(c => c.device_id));
+  const ev = s.recent.concat(s.flagged).find(e => e.live && BLOCKS.includes(e.decision) && !caseDevs.has(e.device_id)
+    && !investigated.has(e.device_id) && !fallbackFired.has(e.event_id));
+  if (ev) investigate(ev);
+}
+function investigate(ev){
+  fallbackFired.add(ev.event_id); investigated.add(ev.device_id);
+  api('/api/investigate/' + encodeURIComponent(ev.event_id), {}).catch(() => {});
 }
 async function loadSnapshot(){
   const s = await api('/api/console/snapshot');
@@ -236,6 +273,7 @@ async function loadSnapshot(){
   held = s.recent.concat(s.flagged).filter(e => ['BLOCKED_BY_OWNER','AUTO_BLOCKED','BLOCKED_FROZEN'].includes(e.decision)).length; $('kHeld').textContent = held;
   $('feed').innerHTML = ''; s.flagged.slice(0, 14).reverse().forEach(e => addEvent(e, false));
   renderWatch(s.watchlist);
+  return s;
 }
 function kpis(c){ $('kEv').textContent = c.events.toLocaleString(); $('kReg').textContent = c.registered.toLocaleString(); $('kBlk').textContent = c.sims_blocked.toLocaleString(); }
 function renderWatch(rows){
@@ -278,20 +316,18 @@ function agentStep(text, cls){
 async function listen(){
   let t; try { t = (await api('/api/stream-ticket', {channel:'console'})).ticket; } catch(e){ return setTimeout(listen, 3000); }
   const es = new EventSource('/api/stream?channel=console&ticket=' + encodeURIComponent(t));
+  es.onopen = resync;   // every (re)connect: reload the snapshot so nothing sent during the gap is missed
   es.onmessage = m => { const d = JSON.parse(m.data);
     if (d.type === 'event') addEvent(d.event);
     if (d.type === 'alert') route(d.alert);
     if (d.type === 'registered') $('kReg').textContent = (parseInt($('kReg').textContent.replace(/,/g,'')) || 0) + 1;
     if (d.type === 'decision') { addEvent(d.event);
       if (['BLOCKED_BY_OWNER','AUTO_BLOCKED','BLOCKED_FROZEN'].includes(d.event.decision)) $('kHeld').textContent = ++held;
-      if (d.event.decision === 'BLOCKED_BY_OWNER') banner(d.reported_sim ? 'Citizen reported a SIM that is not theirs' : 'Owner said “Not me”. Signed by their phone.');
+      if (d.event.decision === 'BLOCKED_BY_OWNER') banner(d.reported_sim ? 'Citizen reported a SIM that is not theirs' : 'Owner said “Not me”. ' + (d.event.signed ? 'Signed by their phone.' : 'Unsigned (demo fallback, no passkey).'));
       if (d.event.decision === 'AUTO_BLOCKED') banner('Owner did not answer in time: blocked by default');
       // On serverless hosting a background task started by /api/decision may be
       // paused when the response ends. Ask the server to finish the investigation.
-      if (['BLOCKED_BY_OWNER','AUTO_BLOCKED'].includes(d.event.decision) && !investigated.has(d.event.device_id)) {
-        investigated.add(d.event.device_id);
-        api('/api/investigate/' + encodeURIComponent(d.event.event_id), {}).catch(() => {});
-      } }
+      if (BLOCKS.includes(d.event.decision) && !investigated.has(d.event.device_id)) investigate(d.event); }
     if (d.type === 'investigation') { investigated.add(d.device_id); document.querySelectorAll('.inv').forEach(b => b.remove()); $('agent').innerHTML = ''; $('agentStatus').textContent = 'Investigating ' + d.device_id; $('agentStatus').className = 'status on'; }
     if (d.type === 'agent_step') agentStep(d.text, d.cls || '');
     if (d.type === 'case') { $('agentStatus').textContent = d.case.case_id + ' opened'; $('agentStatus').className = 'status'; showCase(d.case); loadSnapshot(); }
