@@ -394,9 +394,12 @@ async function refresh(){
   catch(e){ if (e.status === 403) serverForgot(); return; }
   if (seq < appliedSeq || forgotten) return;   // an older response arrived after a newer one
   appliedSeq = seq; led = next;
-  // An alert on screen that is no longer pending was decided or expired during a gap: show its final state.
-  if (currentAlert && !deciding && !led.pending.some(a => a.alert_id === currentAlert.alert_id))
-    settle(currentAlert, led.events.find(e => e.alert_id === currentAlert.alert_id));
+  // An alert on screen is settled only from a confirmed final decision in this reply. A reply that has no
+  // trace of the alert (or still shows it pending) may predate the scan, so it never closes or hides the alert.
+  if (currentAlert && !deciding) {
+    const ev = led.events.find(e => e.alert_id === currentAlert.alert_id);
+    if (ev && ev.decision && ev.decision !== 'PENDING_OWNER') settle(currentAlert, ev);
+  }
   const sig = JSON.stringify(led);
   if (sig !== ledSig) { ledSig = sig; renderHome(); }   // re-render only on change: no flicker or scroll jumps
   led.pending.forEach(showAlert);
@@ -534,12 +537,15 @@ function decidedResult(a, approved, signed){
   else result('ok', lang==='ur'?'منظور':'Approved', lang==='ur'?'آپ کی تصدیق مکمل ہو گئی۔':'Your verification goes through.', rows);
 }
 // The alert on screen was settled while this phone was not listening: reuse the expired / result screens.
+// Only called with the alert's event carrying a final decision (see refresh()).
 function settle(a, ev){
-  const D = ev && ev.decision;
+  const D = ev.decision;
   if (D === 'AUTO_BLOCKED') return expired();
   closeAlert();
   if (D === 'APPROVED_BY_OWNER' || D === 'BLOCKED_BY_OWNER') decidedResult(a, D === 'APPROVED_BY_OWNER', !!ev.signed);
 }
+// Marks the alert as handled, so only call it when the alert really ended: the owner decided here,
+// it expired, or settle() saw a confirmed final decision.
 function closeAlert(){ clearInterval(cdTimer); if (currentAlert) handled.add(currentAlert.alert_id); $('alert').classList.add('hidden'); $('idcard').classList.remove('attack'); currentAlert = null; }
 function expired(){ const a = currentAlert; closeAlert();
   result('blocked', lang==='ur'?'خودبخود روک دیا گیا':'Blocked automatically', lang==='ur'?'آپ نے وقت پر جواب نہیں دیا، اس لیے ہم نے اجازت نہیں دی۔':'You didn’t answer in time, so we refused it. Nothing was issued in your name.',
