@@ -202,7 +202,7 @@ async def _investigate(ev):
         if not (os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")):
             raise RuntimeError("no API key")
     except Exception as ex:
-        say("Gemini unavailable (%s). Switching to offline investigator." % str(ex)[:80], "text-amber-700")
+        print("Gemini unavailable (%s). Using offline investigator." % str(ex)[:80])   # server log only, not on screen
         return await _run_offline(ev)
     loop = asyncio.get_running_loop()
     deadline = loop.time() + 55
@@ -214,8 +214,8 @@ async def _investigate(ev):
             await asyncio.wait_for(_run_adk(ev, model), timeout=min(35, left))
             return
         except Exception as ex:
-            say("%s busy/unavailable (%s). Trying next model..." % (model, str(ex)[:60]), "text-amber-700")
-    say("All Gemini models busy. Switching to offline investigator.", "text-amber-700")
+            print("%s busy/unavailable (%s). Trying next model..." % (model, str(ex)[:160]))
+    print("All Gemini models busy. Using offline investigator.")
     await _run_offline(ev)
 
 

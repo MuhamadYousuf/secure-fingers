@@ -38,7 +38,7 @@ The operator key (the `ADMIN_TOKEN` environment variable on the host, e.g. Verce
 | Everything dies | Play the backup screen recording |
 
 ## Before going on stage
-- Console header shows **Gemini live** (green chip). If it says Gemini offline, hover it for the reason; the offline investigator still runs the same steps.
+- To check Gemini, run one investigation: the agent panel says either "Gemini (...) via ADK is investigating" or "offline mode". Both run the same steps.
 - If the agent panel looks empty after a reload, the transcript and case come back from the server automatically; click "Open case" in the agent panel.
 - No phone handy? Click **Investigate this scanner** on any red Fraud Radar item to run the agent from the console.
 

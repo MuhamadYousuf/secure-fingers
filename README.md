@@ -70,7 +70,7 @@ You need a laptop. A phone makes it more realistic, but a second browser tab wor
    - Console: click **Replay 2021 attack** to see when Thumb Ledger would have stopped the real Faisalabad ring at 1%, 5% and 20% adoption.
    - Console: click **Investigate this scanner** on any red Fraud Radar item to run the agent without a phone.
 
-The console header shows whether Gemini is live. If Gemini is busy, an offline investigator runs the same tools, so the flow still completes.
+If Gemini is busy or has no key, an offline investigator runs the same tools, so the flow still completes.
 
 ## Features
 
@@ -86,7 +86,6 @@ The console header shows whether Gemini is live. If Gemini is busy, an offline i
   - Fraud Radar feed and a device watchlist (scanners serving many districts at night).
   - The investigator agent transcript, which survives a reload.
   - Case graph and a downloadable case file.
-  - Gemini status.
   - **Replay the 2021 attack:** 312 scans in 3 nights, and when Thumb Ledger would have stopped the ring at 1%, 5% and 20% adoption (at 5%: stopped at scan 21, 292 SIMs prevented).
 - **Terminal:** a realistic biometric verification device. Real thumb or silicone copy, any CNIC, any scanner, and the "I lost my phone" key-replacement attack.
 

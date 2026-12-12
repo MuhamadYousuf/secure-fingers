@@ -92,10 +92,6 @@ tr:last-child td{border:0}
 .keyov{position:fixed;inset:0;z-index:1200;background:rgba(4,12,9,.96);display:grid;place-items:center}
 .keyov form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px;width:360px}
 .keyov input{width:100%;height:44px;margin:14px 0;border-radius:9px;border:1px solid var(--line);background:#081510;color:var(--txt);padding:0 12px;font:inherit}
-.chip{white-space:nowrap;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line);color:var(--muted)}
-.chip i{width:7px;height:7px;border-radius:50%;background:var(--muted)}
-.chip.ok{color:#6BE6A5;border-color:#1f5a40}.chip.ok i{background:var(--signal)}
-.chip.off{color:#F6C863;border-color:#5a4a1f}.chip.off i{background:var(--amber)}
 .inv{margin-top:8px;height:28px;padding:0 10px;border-radius:7px;background:rgba(255,77,61,.16);color:#FF9F94;font-size:12px;font-weight:700}
 .inv:hover{background:rgba(255,77,61,.28)}
 .caselink{color:#FF9F94;text-decoration:underline;font-weight:600;cursor:pointer}
@@ -130,7 +126,6 @@ tr:last-child td{border:0}
   </div>
   <div class="hact">
     <span class="uptime" id="uptime" title="When this server instance started. State is in memory, so a restart wipes it."></span>
-    <span class="chip" id="gem" title="Gemini status for the investigator agent"><i></i>Checking Gemini…</span>
     <button class="hbtn" id="replayBtn">Replay 2021 attack</button>
     <a class="hbtn" id="termLink" href="/terminal/" target="_blank">BVS terminal</a>
     <button class="hbtn" id="reset">Reset demo</button>
@@ -234,7 +229,7 @@ async function init(){
     .bindTooltip(`<b>${esc(d.device_id)}</b><br>${esc(d.franchise_name)}`).addTo(map); });
   $('mapNote').textContent = meta.devices.length + ' franchise scanners';
   instanceSeen(meta);
-  await loadSnapshot(); listen(); gemini();
+  await loadSnapshot(); listen();
 }
 // ---------------------------------------------------------------- V-1: notice when the server instance restarted
 function instanceSeen(m){
@@ -335,17 +330,8 @@ async function listen(){
     if (d.type === 'reset') location.reload(); };
   es.onerror = () => { es.close(); setTimeout(listen, 2500); };
 }
-async function gemini(fresh){
-  const c = $('gem'); if (fresh) { c.className = 'chip'; c.innerHTML = '<i></i>Checking Gemini…'; }
-  try { const h = await api('/api/agent/health' + (fresh ? '?fresh=1' : ''));
-    if (fresh || !h.ok) banner(h.ok ? 'Gemini live: ' + h.model : 'Gemini offline: ' + (h.detail || 'unknown reason'));
-    c.className = 'chip ' + (h.ok ? 'ok' : 'off'); c.innerHTML = '<i></i>' + (h.ok ? 'Gemini live' : 'Gemini offline');
-    c.title = (h.model ? h.model + ': ' : '') + (h.detail || ''); }
-  catch(e){ c.className = 'chip off'; c.innerHTML = '<i></i>Gemini status unknown'; }
-}
 // ---------------------------------------------------------------- replay the 2021 attack
 let rpLayer = null, rpTimer = null;
-$('gem').style.cursor = 'pointer'; $('gem').onclick = () => gemini(true);
 $('replayBtn').onclick = async () => {
   const r = await api('/api/console/replay');
   clearInterval(rpTimer); if (rpLayer) map.removeLayer(rpLayer); if (routeLayer) map.removeLayer(routeLayer);
