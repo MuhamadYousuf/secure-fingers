@@ -106,6 +106,76 @@ Finish with a case summary of at most 8 short lines for an FIA/PTA case file: wh
 Be factual, use the numbers returned by the tools, no markdown headings."""
 
 
+# ------------------------------------------------------------------ NCCIA case report (written by fixed rules, no AI)
+# The complaint is complete the moment a citizen says "not me", with or without Gemini. It is a DEMO: nothing is
+# sent to the National Cyber Crime Investigation Agency, which is why every report is marked simulated.
+PURPOSE_TEXT = {"SIM": ("a new SIM", "نئی سم"), "bank": ("a bank account", "بینک اکاؤنٹ"), "wallet": ("a mobile wallet", "موبائل والٹ"),
+                "key_change": ("a replacement identity key", "شناختی کلید کی تبدیلی"), "reverify": ("a re-verification", "دوبارہ تصدیق")}
+
+
+def two(en, ur):
+    return {"en": en, "ur": ur}
+
+
+def file_report(ev):
+    """Write the NCCIA complaint for one scan. Filing the same scan twice returns the first report."""
+    if ev["event_id"] in S["reports"]:
+        return S["reports"][ev["event_id"]]
+    d, owner = S["devices"][ev["device_id"]], S["citizens"].get(ev["cnic"], {})
+    prof, linked = get_device_profile(ev["device_id"]), find_linked_identities(ev["device_id"])
+    victims, night = linked["distinct_cnics"], prof["night_share_pct"]
+    ring = victims > 100 and len(linked["home_cities"]) >= 4
+    en, ur = PURPOSE_TEXT.get(ev["purpose"], (ev["purpose"], ev["purpose"]))
+    shop, sim_score = "%s, %s" % (d["franchise_name"], d["city"]), ev["template_similarity"]
+    silicone = sim_score >= 0.98
+    filed = datetime.fromisoformat(ev["ts"]).tzinfo
+    filed_at = datetime.now(filed).isoformat()
+    by = {"BLOCKED_BY_OWNER": "owner", "AUTO_BLOCKED": "timeout"}.get(ev.get("decision"), "operator")
+    trigger = {"owner": two("The citizen reported: this was not me.", "شہری نے رپورٹ کیا: یہ میں نہیں تھا۔"),
+               "timeout": two("The citizen did not answer in time, so the scan was blocked.", "شہری نے وقت پر جواب نہیں دیا، اس لیے اسکین روک دیا گیا۔"),
+               "operator": two("An operator opened the investigation.", "آپریٹر نے تحقیق شروع کی۔")}[by]
+    story = two("A thumbprint on this citizen's CNIC was scanned at %s to get %s. %s" % (shop, en, trigger["en"]),
+                "اس شہری کے شناختی کارڈ پر انگوٹھا %s پر اسکین ہوا۔ مقصد: %s۔ %s" % (shop, ur, trigger["ur"]))
+    if silicone:
+        story["en"] += " The print is almost identical to an earlier capture, which points to a silicone copy."
+        story["ur"] += " یہ نشان پچھلے اسکین سے تقریباً ہو بہو ملتا ہے، جو سلیکون کی کاپی کی علامت ہے۔"
+    if ring:
+        story["en"] += " The same scanner was used on %d people's CNICs in 4 days, which suggests an organised SIM-fraud ring." % victims
+        story["ur"] += " اسی آلے سے 4 دن میں %d افراد کے شناختی کارڈ استعمال ہوئے، جو ایک منظم گروہ کی طرف اشارہ ہے۔" % victims
+    evidence = [two("Risk score: %d out of 100" % ev.get("risk_score", 0), "خطرے کا اسکور: 100 میں سے %d" % ev.get("risk_score", 0)),
+                two("Fingerprint similarity: %.3f (real fingers: 0.84 to 0.95)" % sim_score, "نشان کی مماثلت: %.3f (اصل انگلی: 0.84 سے 0.95)" % sim_score)]
+    if ev.get("signals", {}).get("distance_km"):
+        km = ev["signals"]["distance_km"]
+        evidence.append(two("Distance from the citizen to the scanner: %d km" % km, "شہری اور آلے کا فاصلہ: %d کلومیٹر" % km))
+    evidence += [two("CNICs used on this scanner in 4 days: %d" % victims, "4 دن میں اس آلے پر استعمال ہونے والے شناختی کارڈ: %d" % victims),
+                 two("SIMs issued by this scanner in 4 days: %d" % prof["sim_activations_96h"], "4 دن میں اس آلے سے جاری سمیں: %d" % prof["sim_activations_96h"]),
+                 two("Scans between midnight and 6 am: %d%%" % night, "رات 12 سے صبح 6 بجے کے اسکین: %d%%" % night)]
+    if ev.get("signed"):
+        evidence.append(two("The citizen's answer is signed with their phone's passkey", "شہری کا جواب ان کے فون کی کلید سے دستخط شدہ ہے"))
+    timeline = [{"ts": ev["ts"], "text": two("Thumb scanned on %s" % ev["device_id"], "%s پر انگوٹھا اسکین ہوا" % ev["device_id"])},
+                {"ts": filed_at, "text": trigger},
+                {"ts": filed_at, "text": two("Evidence collected and case written automatically", "ثبوت جمع ہوئے اور کیس خودبخود تیار ہوا")},
+                {"ts": filed_at, "text": two("NCCIA report prepared (demo, not sent)", "این سی سی آئی اے رپورٹ تیار (ڈیمو، بھیجی نہیں گئی)")}]
+    laws = [two("PECA 2016, section 16: unauthorised use of identity information", "پیکا 2016، دفعہ 16: شناختی معلومات کا غیر مجاز استعمال")]
+    if ev["purpose"] == "SIM":
+        laws.append(two("PECA 2016, section 17: unauthorised issuance of SIM cards", "پیکا 2016، دفعہ 17: سم کارڈ کا غیر مجاز اجرا"))
+    else:
+        laws.append(two("PECA 2016, section 14: electronic fraud", "پیکا 2016، دفعہ 14: الیکٹرانک فراڈ"))
+    asks = [two("Inspect the shop and take the scanner into custody", "دکان کا معائنہ کریں اور آلہ تحویل میں لیں"),
+            two("Secure the scanner logs and CCTV before they are deleted", "آلے کا ریکارڈ اور سی سی ٹی وی ضائع ہونے سے پہلے محفوظ کریں"),
+            two("Identify the staff who were using the scanner", "آلہ استعمال کرنے والے عملے کی شناخت کریں")]
+    if victims > 1:
+        asks.append(two("Contact the other people whose CNICs were used", "دیگر متاثرہ افراد سے رابطہ کریں"))
+    r = {"ref": "DEMO-NCCIA-" + uuid.uuid4().hex[:6].upper(), "simulated": True, "event_id": ev["event_id"], "filed_at": filed_at, "by": by,
+         "cnic": ev["cnic"], "name": owner.get("name", ""), "device_id": ev["device_id"], "shop": shop, "ring": ring,
+         "title": two("Organised SIM fraud using copied thumbprints", "نقلی انگوٹھوں سے منظم سم فراڈ") if ring
+         else two("Identity misuse at a biometric scanner", "بائیومیٹرک آلے پر شناخت کا غلط استعمال"),
+         "story": story, "timeline": timeline, "evidence": evidence, "laws": laws, "asks": asks}
+    S["reports"][ev["event_id"]] = r
+    BROADCAST({"type": "nccia", "report": r}, cnic=ev["cnic"])
+    return r
+
+
 def _case(ev, summary, mode):
     device_id = ev["device_id"]
     evs = _window(device_id)
@@ -119,8 +189,9 @@ def _case(ev, summary, mode):
     c = {"case_id": "CASE-" + uuid.uuid4().hex[:6].upper(), "device_id": device_id,
          "franchise": S["devices"][device_id]["franchise_name"], "trigger_cnic": ev["cnic"],
          "victims": victims, "sims": sims, "night_pct": round(100 * night / max(len(evs), 1)),
-         "headline": "One 'Not me' exposed a SIM-fraud ring", "summary": summary, "mode": mode}
+         "headline": "One 'Not me' exposed a SIM-fraud ring", "summary": summary, "mode": mode, "nccia": file_report(ev)}
     S["cases"][c["case_id"]] = c
+    say("NCCIA report %s completed (simulated, not sent)" % c["nccia"]["ref"], "text-slate-900")
     BROADCAST({"type": "case", "case": c})
 
 
@@ -247,6 +318,7 @@ def register(app, state, broadcast):
     global S, BROADCAST
     S, BROADCAST = state, broadcast
     state["on_block"] = investigate
+    state["file_report"] = file_report
     from fastapi import HTTPException, Request
     try:
         from .main import require_admin  # Vercel: backend.agent

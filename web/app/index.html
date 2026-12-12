@@ -132,6 +132,20 @@ h1{font-size:28px;line-height:1.15;letter-spacing:-.02em;font-weight:700;margin-
 .done .receipt{margin:22px 0;width:100%;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:14px;text-align:start}
 .done .receipt div{display:flex;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--line);font-size:14px;gap:8px}
 .done .receipt div:last-child{border:0}.done .receipt span{color:var(--muted)}
+.csteps{list-style:none;width:100%;max-width:340px;margin:0 0 16px;text-align:start}
+.csteps li{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:15px;color:#A9B5B0;transition:color .3s}
+.csteps li i{width:22px;height:22px;border-radius:50%;border:2px solid #CBD5D0;flex-shrink:0;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800;color:transparent}
+.csteps li.on{color:var(--ink);font-weight:600}.csteps li.on i{background:#12A150;border-color:#12A150;color:#fff}
+.nrow{display:flex;gap:12px;align-items:center;width:100%;text-align:start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:8px}
+.nrow b{display:block;font-size:15px}.nrow span span{font-size:13px;text-align:start;color:var(--muted)}
+.nccia{position:fixed;inset:0;z-index:65;background:var(--paper);overflow:auto;padding:calc(18px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom))}
+.nccia .in{max-width:440px;margin:0 auto}
+.nccia .sim{background:#FCF1D9;color:#7A5000;border-radius:12px;padding:11px 14px;font-size:14px;font-weight:600;margin-bottom:16px}
+.nccia h1{font-size:24px}.nccia h2{font-size:16px;margin:20px 0 6px}
+.nccia .ref{color:var(--muted);font-size:13px;margin:4px 0 12px}
+.nccia ul,.nccia ol{margin-inline-start:20px;font-size:15px}.nccia li{margin:6px 0}.nccia li small{display:block;color:var(--muted)}
+.nccia .btn{margin-top:24px}
+body.ur .nccia h1{line-height:2;margin-bottom:0}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;z-index:70;max-width:90vw}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -211,6 +225,7 @@ h1{font-size:28px;line-height:1.15;letter-spacing:-.02em;font-weight:700;margin-
           <div class="bad"><b id="nBlocked">0</b><span class="t" data-t="n_blocked">Blocked</span></div>
           <div><b id="nSims">0</b><span class="t" data-t="n_sims">Active SIMs</span></div>
         </div>
+        <div id="reports" class="hidden"><div class="sec"><h2 class="t" data-t="reports_h">Your NCCIA reports</h2></div><div id="reportList"></div></div>
         <div class="sec"><h2 class="t" data-t="activity">Where your thumb was used</h2></div>
         <div id="ledger"></div>
       </div>
@@ -268,8 +283,11 @@ h1{font-size:28px;line-height:1.15;letter-spacing:-.02em;font-weight:700;margin-
   <h1 id="dTitle" class="t"></h1>
   <p id="dText" class="t"></p>
   <div class="receipt" id="dReceipt"></div>
+  <ol class="csteps t hidden" id="dSteps" aria-live="polite"></ol>
+  <button class="btn ghost t hidden" style="max-width:340px;margin-bottom:10px" id="dCase" data-t="see_case">See the NCCIA case</button>
   <button class="btn primary t" style="max-width:340px" id="dOk" data-t="back">Back to my ledger</button>
 </div>
+<div class="nccia hidden" id="nccia"><div class="in t" id="ncciaIn"></div></div>
 <div class="toast hidden" id="toast" role="status"></div>
 
 <script>
@@ -296,6 +314,7 @@ const T = {
   how1:'فون سے دور اسکین',how1v:'پہلے آپ سے پوچھا جاتا ہے',how2:'وقت پر جواب نہیں',how2v:'خودبخود بند',how3:'آپ نے کہا "میں نہیں"',how3v:'دکان کی تحقیق',
   forget:'یہ فون ہٹائیں (ڈیمو)',tab_act:'سرگرمی',tab_sims:'سمیں',tab_set:'ترتیبات',a_hd:'تھمب لیجر سیکیورٹی الرٹ',a_you:'آپ (یہ فون)',km_apart:'کلومیٹر دور',
   notme:'یہ میں نہیں ہوں، روکیں',itsme:'جی، یہ میں تھا',back:'واپس',a_title:'کیا یہ آپ تھے؟',a_key:'کوئی آپ کی شناختی کلید بدلنا چاہتا ہے',
+  reports_h:'آپ کی این سی سی آئی اے رپورٹیں',see_case:'این سی سی آئی اے کیس دیکھیں',
   passkey_on:'کلید اس فون کی محفوظ چِپ میں',passkey_off:'بغیر کلید (ڈیمو)'}
 };
 const tr = (k, fb) => (lang === 'ur' && T.ur[k]) || fb;
@@ -444,6 +463,10 @@ function renderHome(){
       ${e.signed ? `<div class="sig"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>${lang==='ur'?'آپ کے فون سے دستخط شدہ':'Signed by your phone'}</div>` : ''}</div>
       <span class="pill ${d[2]}">${esc(L(d))}</span></div>`; }).join('')
     : `<div class="empty">${lang==='ur' ? 'ابھی تک کوئی استعمال نہیں۔ جب بھی آپ کا انگوٹھا کہیں اسکین ہو، یہاں نظر آئے گا۔' : 'No uses yet. Whenever your thumb is scanned anywhere in Pakistan, it shows up here.'}</div>`;
+  const reps = led.reports || [];
+  $('reports').classList.toggle('hidden', !reps.length);
+  $('reportList').innerHTML = reps.map((r, i) => `<button class="nrow" data-rep="${i}"><span class="m" style="flex:1"><b>${esc(r.title[lang])}</b><span><span class="mono" style="display:block">${esc(r.ref)}</span><span>${esc(fmtTime(r.filed_at))}</span></span></span><span class="pill a">${lang==='ur'?'فرضی':'Demo'}</span></button>`).join('');
+  document.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => showReport(reps[b.dataset.rep]));
   // SIMs
   const home = meta.cities[me.city || c.home_city] || meta.cities.Karachi;
   const rogue = led.sims.filter(x => x.status === 'active' && suspicious(x, c));
@@ -467,9 +490,9 @@ function renderHome(){
 function suspicious(x, c){ return !!x.city && x.city !== c.home_city; }
 async function reportSim(msisdn, btn){
   btn.disabled = true; btn.textContent = lang==='ur' ? 'بند ہو رہی ہے…' : 'Blocking…';
-  try { await api('/api/sims/report', {cnic: me.cnic, msisdn});
+  try { const r = await api('/api/sims/report', {cnic: me.cnic, msisdn});
     result('blocked', lang==='ur' ? 'سم بند کر دی گئی' : 'SIM blocked', lang==='ur' ? 'جس دکان نے یہ سم جاری کی اس کی تحقیق شروع ہو گئی ہے۔' : 'We have started investigating the shop that issued it.',
-      [[lang==='ur'?'نمبر':'Number', fmtMsisdn(msisdn)], [lang==='ur'?'رپورٹ':'Reported to', 'PTA, operator'], [lang==='ur'?'وقت':'Time', fmtTime(new Date())]]);
+      [[lang==='ur'?'نمبر':'Number', fmtMsisdn(msisdn)], [lang==='ur'?'وقت':'Time', fmtTime(new Date())]], r.nccia);
   } catch(e){ toast(e.message); btn.disabled = false; }
 }
 $('freeze').onclick = async () => {
@@ -525,16 +548,16 @@ async function decide(decision){
     const o = await api('/api/decision/options', {alert_id: a.alert_id});
     let credential = null; if (o.passkey) credential = await SWA.startAuthentication({optionsJSON: o.options});
     const r = await api('/api/decision', {alert_id: a.alert_id, decision, credential});
-    closeAlert(); decidedResult(a, decision === 'approve', r.signed);
+    closeAlert(); decidedResult(a, decision === 'approve', r.signed, r.nccia);
   } catch(e){ $('amsg').textContent = e.status === 409 ? (lang==='ur'?'وقت ختم: پہلے ہی روک دیا گیا':'Too late: it was already blocked automatically.') : e.message; $('deny').disabled = $('approve').disabled = false; }
   finally { deciding = false; }
 }
-function decidedResult(a, approved, signed){
+function decidedResult(a, approved, signed, report){
   const rows = [[lang==='ur'?'دکان':'Shop', `${a.device.franchise_name}, ${a.device.city}`], [lang==='ur'?'آلہ':'Device', a.device.device_id],
     [lang==='ur'?'دستخط':'Signature', signed ? (lang==='ur'?'فون کی کلید سے تصدیق شدہ':'Verified with your phone key') : (lang==='ur'?'بغیر دستخط (ڈیمو)':'Unsigned (demo fallback)')]];
   if (!approved) result('blocked', lang==='ur'?'روک دیا گیا':'Blocked', a.kind === 'key_change'
       ? (lang==='ur'?'آپ کی کلید وہی رہے گی۔ کوشش رپورٹ کر دی گئی۔':'Your key stays the same. The attempt has been reported.')
-      : (lang==='ur'?'کوئی سم جاری نہیں ہوئی۔ اس دکان کی تحقیق شروع ہو گئی ہے۔':'No SIM was issued. An investigation into this shop has started.'), rows);
+      : (lang==='ur'?'آپ کے نام پر کچھ جاری نہیں ہوا۔ اس دکان کی تحقیق شروع ہو گئی ہے۔':'Nothing was issued in your name. An investigation into this shop has started.'), rows, report);
   else result('ok', lang==='ur'?'منظور':'Approved', lang==='ur'?'آپ کی تصدیق مکمل ہو گئی۔':'Your verification goes through.', rows);
 }
 // The alert on screen was settled while this phone was not listening: reuse the expired / result screens.
@@ -543,7 +566,7 @@ function settle(a, ev){
   const D = ev.decision;
   if (D === 'AUTO_BLOCKED') return expired();
   closeAlert();
-  if (D === 'APPROVED_BY_OWNER' || D === 'BLOCKED_BY_OWNER') decidedResult(a, D === 'APPROVED_BY_OWNER', !!ev.signed);
+  if (D === 'APPROVED_BY_OWNER' || D === 'BLOCKED_BY_OWNER') decidedResult(a, D === 'APPROVED_BY_OWNER', !!ev.signed, (led.reports || []).find(r => r.event_id === ev.event_id));
 }
 // Marks the alert as handled, so only call it when the alert really ended: the owner decided here,
 // it expired, or settle() saw a confirmed final decision.
@@ -551,7 +574,35 @@ function closeAlert(){ clearInterval(cdTimer); if (currentAlert) handled.add(cur
 function expired(){ const a = currentAlert; closeAlert();
   result('blocked', lang==='ur'?'خودبخود روک دیا گیا':'Blocked automatically', lang==='ur'?'آپ نے وقت پر جواب نہیں دیا، اس لیے ہم نے اجازت نہیں دی۔':'You didn’t answer in time, so we refused it. Nothing was issued in your name.',
     [[lang==='ur'?'دکان':'Shop', `${a.device.franchise_name}, ${a.device.city}`], [lang==='ur'?'وجہ':'Rule', lang==='ur'?'خاموشی = انکار':'Silence means no']]); }
-function result(kind, title, text, rows){
+// The server wrote the whole NCCIA case inside the same request; the steps only reveal it one by one.
+let stepTimers = [];
+function caseSteps(report){
+  stepTimers.forEach(clearTimeout); stepTimers = [];
+  $('dSteps').classList.toggle('hidden', !report); $('dCase').classList.add('hidden');
+  if (!report) return;
+  const ur = lang === 'ur';
+  $('dSteps').innerHTML = (ur ? ['ثبوت جمع ہو گئے', 'مکمل کیس تیار ہو گیا', 'این سی سی آئی اے رپورٹ تیار (ڈیمو، بھیجی نہیں گئی)']
+    : ['Evidence collected', 'Full case written', 'NCCIA report ready (demo, not sent)']).map(t => `<li><i>✓</i>${esc(t)}</li>`).join('');
+  [...$('dSteps').children].forEach((li, i) => stepTimers.push(setTimeout(() => li.classList.add('on'), 500 + i * 800)));
+  $('dCase').onclick = () => showReport(report);
+  stepTimers.push(setTimeout(() => $('dCase').classList.remove('hidden'), 2600));
+}
+function showReport(r){
+  const ur = lang === 'ur', x = o => esc(o[lang]), list = a => a.map(o => `<li>${x(o)}</li>`).join('');
+  $('ncciaIn').innerHTML = `<div class="sim">${ur ? 'ڈیمو: یہ رپورٹ این سی سی آئی اے کو نہیں بھیجی گئی۔ ڈیٹا فرضی ہے۔' : 'Demo: this report was not sent to NCCIA. The data is made up.'}</div>
+    <h1>${x(r.title)}</h1><div class="ref"><span class="mono">${esc(r.ref)}</span>, ${esc(fmtTime(r.filed_at))}</div>
+    <p>${x(r.story)}</p>
+    <h2>${ur ? 'شکایت کنندہ' : 'Complainant'}</h2><p>${esc(r.name)}, <span class="mono">${esc(r.cnic)}</span></p>
+    <h2>${ur ? 'کیا ہوا، ترتیب سے' : 'What happened, in order'}</h2><ol>${r.timeline.map(t => `<li>${x(t.text)}<small>${esc(fmtTime(t.ts))}</small></li>`).join('')}</ol>
+    <h2>${ur ? 'ثبوت' : 'Evidence'}</h2><ul>${list(r.evidence)}</ul>
+    <h2>${ur ? 'ممکنہ قانونی دفعات' : 'Laws that may apply'}</h2><ul>${list(r.laws)}</ul>
+    <h2>${ur ? 'این سی سی آئی اے سے درخواست' : 'What NCCIA is asked to do'}</h2><ul>${list(r.asks)}</ul>
+    <button class="btn primary" id="ncciaClose">${ur ? 'بند کریں' : 'Close'}</button>`;
+  $('ncciaClose').onclick = () => $('nccia').classList.add('hidden');
+  $('nccia').classList.remove('hidden'); $('nccia').scrollTop = 0;
+}
+function result(kind, title, text, rows, report){
+  caseSteps(report);
   $('dIcon').style.background = kind === 'ok' ? '#E2F4E9' : '#FDE7E5';
   $('dIcon').innerHTML = kind === 'ok' ? '<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#12A150" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
     : '<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#D92D20" stroke-width="2.2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 9l6 6M15 9l-6 6"/></svg>';

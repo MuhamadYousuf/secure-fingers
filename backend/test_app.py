@@ -428,3 +428,38 @@ def test_console_works_when_loaded_like_vercel():
             "assert r.status_code == 200 and r.json()['watchlist'], r.text")
     r = subprocess.run([sys.executable, "-c", code], cwd=main.ROOT.parent, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
+
+
+# ------------------------------------------------------------------ NCCIA report (simulated)
+def test_not_me_writes_full_nccia_case_at_once(c):
+    tok = register(c)
+    ev = attack(c, "42101-1111111-1").json()
+    r = c.post("/api/decision", headers=owner(tok), json={"alert_id": ev["alert_id"], "decision": "deny"}).json()["nccia"]
+    assert r["simulated"] is True and r["ref"].startswith("DEMO-NCCIA-") and r["by"] == "owner" and r["ring"]
+    assert all(r[k] for k in ("timeline", "evidence", "laws", "asks"))
+    texts = [r["title"], r["story"]] + [t["text"] for t in r["timeline"]] + r["evidence"] + r["laws"] + r["asks"]
+    assert all(t["en"] and t["ur"] for t in texts)
+    led = c.get("/api/ledger/42101-1111111-1", headers=owner(tok)).json()
+    assert [x["ref"] for x in led["reports"]] == [r["ref"]]
+    for _ in range(40):
+        if main.S["cases"]:
+            break
+        time.sleep(0.25)
+    assert next(iter(main.S["cases"].values()))["nccia"]["ref"] == r["ref"]     # same report, not a second one
+
+
+def test_nccia_report_for_sim_and_key_change_but_not_for_approval(c):
+    d = c.get("/api/demo-identity").json()
+    tok = register(c, cnic=d["cnic"], city=d["home_city"])
+    sims = c.get("/api/ledger/" + d["cnic"], headers=owner(tok)).json()["sims"]
+    rogue = next(s for s in sims if s["device_id"] == GANG)
+    r = c.post("/api/sims/report", headers=owner(tok), json={"cnic": d["cnic"], "msisdn": rogue["msisdn"]}).json()["nccia"]
+    assert r["event_id"] == rogue["event_id"] and any("section 17" in x["en"] for x in r["laws"])
+    other = register(c)
+    a = attack(c, "42101-1111111-1", purpose="key_change", device=KHI_DEVICE).json()
+    r = c.post("/api/decision", headers=owner(other), json={"alert_id": a["alert_id"], "decision": "deny"}).json()["nccia"]
+    assert any("section 14" in x["en"] for x in r["laws"]) and not r["ring"]
+    a = attack(c, "42101-1111111-1", device=KHI_DEVICE).json()
+    assert c.post("/api/decision", headers=owner(other), json={"alert_id": a["alert_id"], "decision": "approve"}).json()["nccia"] is None
+    reports = c.get("/api/ledger/42101-1111111-1", headers=owner(other)).json()["reports"]
+    assert len(reports) == 1 and reports[0]["cnic"] == "42101-1111111-1"        # never another citizen's report

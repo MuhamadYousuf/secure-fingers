@@ -80,6 +80,7 @@ If Gemini is busy or has no key, an offline investigator runs the same tools, so
   - **SIMs in your name**, with "Not mine, block this SIM", which also triggers an investigation.
   - **Freeze my identity**, which refuses every verification until you unfreeze.
   - Full-screen alerts with an auto-block countdown, signed decisions and receipts.
+  - An NCCIA case report written automatically when you tap "Not me" or report a SIM, with or without Gemini (demo: not sent).
   - English and Urdu (Nastaliq, right-to-left).
 - **Console:**
   - Live map with impossible-travel routes.
@@ -175,6 +176,7 @@ Limits to know:
 - The live multi-screen system.
 
 **Simulated:**
+- The NCCIA report. The case is written automatically from the scan's real evidence, but nothing is sent to NCCIA.
 - NADRA and operator integrations.
 - Scanner hardware. The "silicone" button sets the capture similarity a real scanner SDK would measure.
 - The face match.

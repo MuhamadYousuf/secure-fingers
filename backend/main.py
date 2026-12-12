@@ -124,6 +124,7 @@ def reset_state(at=None):
     S["challenges"] = {}      # key -> challenge bytes
     S["alerts"] = {}          # alert_id -> alert
     S["cases"] = {}
+    S["reports"] = {}         # event_id -> NCCIA complaint (simulated)
     S["last_registered"] = None
     S["investigating"] = set()
     S["agent_log"], S["agent_state"] = [], {"status": "idle"}
@@ -527,7 +528,8 @@ def ledger(cnic: str, request: Request):
     for s in sims:
         d = S["devices"].get(s["device_id"], {})
         s["city"], s["franchise"] = d.get("city"), d.get("franchise_name")
-    return {"events": evs, "pending": pending, "citizen": public, "summary": summary, "sims": sims[:50]}
+    reports = [r for r in S["reports"].values() if r["cnic"] == cnic][::-1]
+    return {"events": evs, "pending": pending, "citizen": public, "summary": summary, "sims": sims[:50], "reports": reports}
 
 
 @app.get("/api/demo-identity")
@@ -552,15 +554,16 @@ async def report_sim(request: Request):
         raise HTTPException(404, "SIM not found in your name")
     if sim["status"] == "blocked":
         raise HTTPException(409, "SIM already blocked")
-    sim["status"] = "blocked"
+    sim["status"], report = "blocked", None
     ev = next((e for e in reversed(S["events"]) if e["event_id"] == sim.get("event_id")), None)
     if ev:
         ev["decision"] = "BLOCKED_BY_OWNER"
         ev["reported"] = True
         broadcast({"type": "decision", "event": ev, "alert": None, "reported_sim": sim["msisdn"]}, cnic=cnic)
+        report = nccia_report(ev)   # before the investigator runs, so the evidence shows the scanner as it was found
         if S.get("on_block"):
             asyncio.create_task(S["on_block"](ev))
-    return {"ok": True, "msisdn": sim["msisdn"], "investigating": bool(ev)}
+    return {"ok": True, "msisdn": sim["msisdn"], "investigating": bool(ev), "nccia": report}
 
 
 @app.post("/api/freeze")
@@ -683,9 +686,19 @@ async def decision(request: Request):
         raise HTTPException(409, "Alert already decided (%s)" % alert["status"])
     ev = _close_alert(alert, "approved" if approve else "blocked",
                       "APPROVED_BY_OWNER" if approve else "BLOCKED_BY_OWNER", signed)
+    report = None if approve else nccia_report(ev)
     if not approve and ev["purpose"] != "key_change" and S.get("on_block"):
         asyncio.create_task(S["on_block"](ev))
-    return {"ok": True, "signed": signed, "event": ev}
+    return {"ok": True, "signed": signed, "event": ev, "nccia": report}
+
+
+def nccia_report(ev):
+    """The case is written inside the request, so it never waits for Gemini or a background task. It must not undo a block."""
+    try:
+        return S["file_report"](ev)
+    except Exception as ex:
+        print("NCCIA report failed: %r" % ex)
+        return None
 
 
 def _close_alert(alert, status, decision, signed=False):
