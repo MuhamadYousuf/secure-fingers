@@ -85,12 +85,31 @@ def load(name):
 S = {}
 
 
-def reset_state():
+def rebase_seed(at=None):
+    """Move the seeded history to end today, so the 96 h fraud windows still see the 2021-style ring on any date.
+    Whole days only, so every scan keeps its time of day. Scans that would be later than now move back one more day."""
+    at = at or datetime.now(PKT)
+    times = {e["event_id"]: datetime.fromisoformat(e["ts"]) for e in S["events"]}
+    days = (at.date() - max(times.values()).astimezone(PKT).date()).days
+
+    def shift(t):
+        t += timedelta(days=days)
+        return (t - timedelta(days=1) if t > at else t).isoformat()
+
+    for e in S["events"]:
+        e["ts"] = shift(times[e["event_id"]])
+    for s in S["sims"]:
+        s["issued_at"] = shift(datetime.fromisoformat(s["issued_at"]))
+    S["meta"]["generated_at"] = shift(datetime.fromisoformat(S["meta"]["generated_at"]))
+
+
+def reset_state(at=None):
     S["meta"] = load("meta")
     S["citizens"] = {c["cnic"]: c for c in load("citizens")}
     S["devices"] = {d["device_id"]: d for d in load("devices")}
     S["events"] = load("events")
     S["sims"] = load("sims")
+    rebase_seed(at)
     S["by_device"] = defaultdict(list)
     for e in S["events"]:
         e.setdefault("decision", "ALLOW")

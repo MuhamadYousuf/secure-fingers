@@ -397,6 +397,28 @@ def test_event_status_needs_operator_key(c):
     assert c.get("/api/console/event/NOPE", headers=ADMIN).status_code == 404
 
 
+# ------------------------------------------------------------------ seeded history stays recent on any date
+@pytest.mark.parametrize("hour,minute", [(0, 30), (2, 30), (12, 0), (23, 55)])
+def test_seed_is_rebased_to_now(c, monkeypatch, hour, minute):
+    from datetime import datetime, timedelta
+    import risk
+    at = datetime(2027, 3, 9, hour, minute, tzinfo=main.PKT)
+    raw = {e["event_id"]: e["ts"] for e in main.load("events")}
+    monkeypatch.setattr(main, "now", lambda: at)
+    main.reset_state(at)
+    evs = {e["event_id"]: datetime.fromisoformat(e["ts"]) for e in main.S["events"]}
+    assert at - timedelta(hours=24) < max(evs.values()) <= at
+    assert all(t.timetz() == datetime.fromisoformat(raw[i]).timetz() for i, t in evs.items())
+    assert all(datetime.fromisoformat(s["issued_at"]) == evs[s["event_id"]] for s in main.S["sims"])
+    cnics, districts = risk.device_velocity(main.S["by_device"], "FSD-BVS-0019", at)
+    assert cnics == 287 and districts >= 4
+    assert main.watchlist()[0]["device_id"] == "FSD-BVS-0019"
+    register(c)
+    ev = attack(c, "42101-1111111-1").json()
+    assert ev["decision"] == "PENDING_OWNER" and ev["risk_score"] >= 90
+    assert main.watchlist()[0]["device_id"] == "FSD-BVS-0019"
+
+
 def test_console_works_when_loaded_like_vercel():
     """Vercel imports backend.main from the repo root, where `import risk` does not exist."""
     import subprocess
