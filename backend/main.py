@@ -31,9 +31,9 @@ from webauthn.helpers.structs import (AuthenticatorAttachment, AuthenticatorSele
                                       UserVerificationRequirement)
 
 try:  # Vercel loads this as the module backend.main; locally it runs as plain main.
-    from .risk import haversine_km, policy, score_event
+    from .risk import device_velocity, haversine_km, policy, score_event
 except ImportError:  # uvicorn main:app from backend/, and pytest
-    from risk import haversine_km, policy, score_event
+    from risk import device_velocity, haversine_km, policy, score_event
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
@@ -412,7 +412,6 @@ def replay(request: Request):
 
 def watchlist(n=6):
     """Devices ranked by how many districts' CNICs they verified in 4 days (franchises serve one area; gangs serve all)."""
-    from risk import device_velocity
     rows = []
     for d_id, evs in S["by_device"].items():
         if not evs:

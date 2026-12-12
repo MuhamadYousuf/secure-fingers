@@ -395,3 +395,14 @@ def test_event_status_needs_operator_key(c):
     s = c.get(path, headers=ADMIN).json()
     assert s == {"event_id": ev["event_id"], "decision": "BLOCKED_BY_OWNER", "signed": False, "alert_status": "blocked"}
     assert c.get("/api/console/event/NOPE", headers=ADMIN).status_code == 404
+
+
+def test_console_works_when_loaded_like_vercel():
+    """Vercel imports backend.main from the repo root, where `import risk` does not exist."""
+    import subprocess
+    import sys
+    code = ("from fastapi.testclient import TestClient; from backend.main import app; "
+            "r = TestClient(app).get('/api/console/snapshot', headers={'X-Admin-Token': 'test-admin'}); "
+            "assert r.status_code == 200 and r.json()['watchlist'], r.text")
+    r = subprocess.run([sys.executable, "-c", code], cwd=main.ROOT.parent, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-1500:]
