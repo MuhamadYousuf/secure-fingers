@@ -202,6 +202,44 @@ def consume_ticket(ticket, channel):
         return False
 
 
+# Registration tokens are self-contained too. Memory is per instance, so a phone whose request lands on a new or
+# second instance would be unknown there; its signed token carries what that instance needs to restore it.
+# This only works across instances when STREAM_SECRET or ADMIN_TOKEN is set (otherwise each has a random secret).
+OWNER_TOKEN_DAYS = 7
+
+
+def _owner_sig(payload):
+    return hmac.new(STREAM_SECRET.encode(), b"owner:" + payload.encode(), hashlib.sha256).hexdigest()
+
+
+def make_owner_token(cnic):
+    c, cred = S["citizens"][cnic], S["credentials"].get(cnic)
+    d = {"cnic": cnic, "name": c["name"], "city": c["home_city"], "loc": c.get("phone_latlng"),
+         "exp": int((now() + timedelta(days=OWNER_TOKEN_DAYS)).timestamp()), "n": secrets.token_urlsafe(12)}
+    if cred:
+        d["cred"] = [bytes_to_base64url(cred["id"]), bytes_to_base64url(cred["public_key"]), cred["sign_count"]]
+    payload = bytes_to_base64url(json.dumps(d, separators=(",", ":")).encode())
+    return payload + "." + _owner_sig(payload)
+
+
+def restore_owner(cnic, token):
+    """Re-create a registration this instance does not know, from the phone's own signed token. Never replaces one."""
+    if not token or S["citizens"].get(cnic, {}).get("registered"):
+        return
+    payload, _, sig = token.rpartition(".")
+    if not payload or not hmac.compare_digest(_owner_sig(payload).encode(), sig.encode()):
+        return
+    d = json.loads(base64url_to_bytes(payload))   # signed by us, so the contents are trusted from here on
+    if d["cnic"] != cnic or d["exp"] < now().timestamp():
+        return
+    c = upsert_citizen(cnic, d["name"], d["city"], d["loc"])
+    if d.get("cred"):
+        cid, key, count = d["cred"]
+        S["credentials"][cnic] = {"id": base64url_to_bytes(cid), "public_key": base64url_to_bytes(key), "sign_count": count}
+    c.update(registered=True, passkey=bool(d.get("cred")), token=token)
+    S["last_registered"] = S["last_registered"] or cnic
+
+
 def is_admin(request: Request):
     try:
         require_admin(request)
@@ -443,12 +481,13 @@ def _finish_registration(cnic, signed):
     c["registered"], c["passkey"] = True, signed
     c.setdefault("phone_latlng", c["home_latlng"])  # phone is with the owner at home unless told otherwise
     S["last_registered"] = cnic
-    c["token"] = secrets.token_urlsafe(24)
+    c["token"] = make_owner_token(cnic)
     broadcast({"type": "registered", "cnic": cnic, "name": c["name"], "passkey": signed})
     return {"ok": True, "cnic": cnic, "passkey": signed, "token": c["token"]}
 
 
 def require_owner(cnic, token):
+    restore_owner(cnic, token)
     c = S["citizens"].get(cnic)
     if not c or not c.get("token") or not token or not secrets.compare_digest(c["token"], token):
         raise HTTPException(403, "Not the owner of this identity")

@@ -173,8 +173,8 @@ tr:last-child td{border:0}
 </div>
 </div>
 
-<div class="restart hidden" id="restartBar" role="alert"><div>Server restarted: all registrations, alerts and cases were wiped. Phones must register again.
-  <span lang="ur" dir="rtl">سرور دوبارہ شروع ہوا: تمام رجسٹریشن، الرٹس اور کیسز مٹ گئے۔ فونز کو دوبارہ رجسٹر کرنا ہوگا۔</span></div>
+<div class="restart hidden" id="restartBar" role="alert"><div>Server restarted: alerts and cases were wiped. Phones that are open reconnect by themselves.
+  <span lang="ur" dir="rtl">سرور دوبارہ شروع ہوا: الرٹس اور کیسز مٹ گئے۔ کھلے ہوئے فون خود بخود دوبارہ جڑ جائیں گے۔</span></div>
   <button id="restartClose" aria-label="Dismiss">OK</button></div>
 
 <div class="qrov hidden" id="qrov">
@@ -412,7 +412,7 @@ $('casePrint').onclick = () => { if (!lastCase) return; const c = lastCase, w = 
 $('caseClose').onclick = () => $('caseov').classList.add('hidden');
 $('qrbtn').onclick = () => $('qrov').classList.remove('hidden');
 $('qrclose').onclick = () => $('qrov').classList.add('hidden');
-$('reset').onclick = async () => { if (confirm('Reset the demo? All registrations and alerts will be cleared.')) await api('/api/reset', {}); };
+$('reset').onclick = async () => { if (confirm('Reset the demo? All alerts and cases will be cleared. Phones that are open stay registered.')) await api('/api/reset', {}); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('qrov').classList.add('hidden'); $('caseov').classList.add('hidden'); } });
 init().catch(e => console.warn(e));
 </script>

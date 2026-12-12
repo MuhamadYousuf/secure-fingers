@@ -407,7 +407,8 @@ async function refresh(){
 function homeVisible(){ return me && !forgotten && document.visibilityState === 'visible' && !$('home').classList.contains('hidden'); }
 setInterval(() => { if (homeVisible()) refresh(); }, 4000);
 document.addEventListener('visibilitychange', () => { if (homeVisible()) refresh(); });
-// V-1: the server keeps registrations in memory. A 403 here means it restarted (or the demo was reset) and forgot this phone.
+// V-1: the server restores this phone from its signed token after a restart. A 403 here means it could not:
+// the token is old or expired, or STREAM_SECRET / ADMIN_TOKEN is missing or was changed on the host.
 function serverForgot(){
   if (forgotten) return; forgotten = true;
   if (es) es.close(); clearInterval(cdTimer); $('alert').classList.add('hidden');

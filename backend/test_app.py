@@ -336,6 +336,44 @@ def test_agent_transcript_survives_console_reload(c):
 
 
 # ------------------------------------------------------------------ live-feed catch-up and restart indicator
+def test_phone_survives_server_restart(c):
+    cnic = "42101-1111111-1"
+    tok = register(c, cnic)
+    main.S["credentials"][cnic] = {"id": b"cred-id", "public_key": b"pub-key", "sign_count": 3}
+    main.S["citizens"][cnic]["passkey"] = True
+    tok = main.S["citizens"][cnic]["token"] = main.make_owner_token(cnic)
+    main.reset_state()                                 # what a new or second instance looks like
+    r = c.get("/api/ledger/" + cnic, headers=owner(tok))
+    assert r.status_code == 200
+    assert r.json()["citizen"]["name"] == "Test User" and r.json()["citizen"]["passkey"] is True
+    assert main.S["credentials"][cnic] == {"id": b"cred-id", "public_key": b"pub-key", "sign_count": 3}
+    assert main.S["last_registered"] == cnic           # the terminal's "Latest sign-up" works again
+    ev = attack(c, cnic).json()                        # and the phone is asked again, as before the restart
+    assert ev["decision"] == "PENDING_OWNER"
+    assert len(c.get("/api/ledger/" + cnic, headers=owner(tok)).json()["pending"]) == 1
+
+
+def test_restart_does_not_accept_bad_owner_tokens(c, monkeypatch):
+    cnic, other = "42101-1111111-1", "42101-2222222-2"
+    tok = register(c, cnic)
+    monkeypatch.setattr(main, "OWNER_TOKEN_DAYS", -1)
+    expired = main.make_owner_token(cnic)
+    main.reset_state()
+    payload, sig = tok.rsplit(".", 1)
+    for bad in (payload + "." + "0" * 64, "x" + tok, payload, ".", "guess", expired, main.make_ticket(cnic)):
+        assert c.get("/api/ledger/" + cnic, headers=owner(bad)).status_code == 403
+    assert c.get("/api/ledger/" + other, headers=owner(tok)).status_code == 403    # someone else's valid token
+    assert not main.S["credentials"] and not main.S["citizens"].get(cnic, {}).get("registered")
+
+
+def test_old_token_cannot_replace_a_newer_registration(c):
+    old = register(c)
+    main.reset_state()
+    new = register(c)
+    assert c.get("/api/ledger/42101-1111111-1", headers=owner(old)).status_code == 403
+    assert c.get("/api/ledger/42101-1111111-1", headers=owner(new)).status_code == 200
+
+
 def test_meta_exposes_instance_id_and_start_time(c):
     from datetime import datetime
     m = c.get("/api/meta").json()   # public: not secrets

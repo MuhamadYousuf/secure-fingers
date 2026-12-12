@@ -143,7 +143,8 @@ fallback that finishes an investigation if the server's background task was paus
 3. Add environment variables in **Project Settings → Environment Variables**:
    - `ADMIN_TOKEN` — **required**; operator screens fail closed on Vercel without it.
    - `GOOGLE_API_KEY` — optional; if absent the offline investigator runs the same tools.
-   - `STREAM_SECRET` — optional but recommended so live tickets work across instances.
+   - `STREAM_SECRET` — strongly recommended: signs live tickets and phone registrations, so phones stay
+     registered when the instance changes. Falls back to `ADMIN_TOKEN`; changing it signs every phone out.
    - `ALERT_TIMEOUT` — optional, default `90`.
 4. Deploy. The screens are at `/`, `/app/`, `/terminal/` and `/console/` on your
    `*.vercel.app` domain. Use it as `<YOUR_APP_URL>` in this README and
@@ -156,7 +157,8 @@ Limits to know:
   snapshot), so no alert or decision is lost in the gap.
 - State is in memory per instance and is lost when Vercel recycles an instance
   (~5 minutes idle). The console header shows "Server up since HH:MM" and a banner
-  when the instance changes; the phone then asks to register again. For a demo,
+  when the instance changes; an open phone restores its own registration
+  from its signed token (valid 7 days), but alerts, cases and a freeze are lost. For a demo,
   click **Reset demo** when you start. For a
   production deployment, move `S` to Redis/Postgres (and WebAuthn challenges to
   a shared store) and run the agent through Vercel Queues/Workflows.
